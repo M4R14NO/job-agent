@@ -27,7 +27,7 @@ import {
   contextFromProfile,
   contextSnapshotFromProfile
 } from "./workflow/profiles/profileContextUtils";
-import { applyTemplateDesign, buildSaveAndSwitchPayload } from "./workflow/profiles/profilePayloadUtils";
+import { applyTemplateDesign, buildSaveAndSwitchPayload, DEFAULT_TEMPLATE_THEME_COLORS, normalizeHexColor } from "./workflow/profiles/profilePayloadUtils";
 import SearchFilters from "./components/SearchFilters";
 import CreateCvView from "./components/CreateCvView";
 import JobSearchCreateCvWorkflowView from "./components/workflows/JobSearchCreateCvWorkflowView";
@@ -44,19 +44,6 @@ const REVIEW_PREVIEW_MIN_WIDTH = 360;
 const REVIEW_EDITOR_MIN_WIDTH = 420;
 const REVIEW_SPLITTER_WIDTH = 14;
 const CANONICAL_SCHEMA_VERSION = "v1";
-const DEFAULT_TEMPLATE_THEME_COLORS = {
-  awesomecv: "#C0392B",
-  hipstercv: "#496E8C"
-};
-
-const normalizeHexColor = (value, fallback = null) => {
-  const raw = String(value || "").trim();
-  const normalized = raw.startsWith("#") ? raw : `#${raw}`;
-  const match = normalized.match(/^#([0-9a-fA-F]{6})$/);
-  if (!match) return fallback;
-  return `#${match[1].toUpperCase()}`;
-};
-
 const mergeProfileImageIntoData = (data, profileImage) => {
   const base = data && typeof data === "object" ? data : {};
   return {

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Badge, Button, Input } from "@chakra-ui/react";
 import { ChevronRight, FileText, MoreHorizontal, Search } from "lucide-react";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
+import CvDesignThumbnail from "./CvDesignThumbnail";
 import "./profile-list.css";
 
 const formatDateTime = (value) => {
@@ -153,10 +154,12 @@ export default function CvProfileList({
                 </label>
                 <button type="button" aria-label={`Open CV ${id}`} aria-current={activeId === id || undefined}
                   onClick={() => onOpen(profile)} disabled={disabled}>
+                  <CvDesignThumbnail key={profile.template_id} profile={profile} />
                   <span className="cv-library-name">
                     <strong>{id}</strong>
                     {job && <span>{job}</span>}
                     {profile.parent_profile_id && <small>Based on {profile.parent_profile_id}</small>}
+                    <small>Design preview</small>
                   </span>
                   <Badge>{profile.application_status || "Base CV"}</Badge>
                   <span className="cv-library-meta">
