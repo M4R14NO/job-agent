@@ -72,6 +72,8 @@ status filter, sort and list scroll position. Copies use a new, unused ID and
 never overwrite the original. Unsaved managed edits survive library navigation;
 switching documents requires the existing save/discard confirmation. Navigation
 that unmounts an active unsaved editor is disabled; browser leave is guarded.
+Starting New CV resets the previous document identity, review and draft/save
+state through the workflow owners; it must not autosave into the source CV.
 
 ## UI Guidance Rules
 - Keep step state obvious with clear active-step emphasis.

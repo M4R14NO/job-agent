@@ -10,7 +10,7 @@ import {
 } from "./api/llm";
 import useCvProfilesController from "./hooks/useCvProfilesController";
 import { useJobDescription } from "./hooks/useJobDescription";
-import useCreateCvWorkflowController from "./hooks/useCreateCvWorkflowController";
+import useCreateCvWorkflowController, { createEmptyCvDraftState } from "./hooks/useCreateCvWorkflowController";
 import usePdfPreviewRender from "./hooks/usePdfPreviewRender";
 import useCvDialogsController from "./hooks/useCvDialogsController";
 import useLayoutInteractionsController from "./hooks/useLayoutInteractionsController";
@@ -104,15 +104,7 @@ export default function App() {
   const [applicationContext, setApplicationContext] = useState(EMPTY_APPLICATION_CONTEXT);
   const [loadedProfileSnapshot, setLoadedProfileSnapshot] = useState(createEmptyLoadedProfileSnapshot);
   const [isUploadingProfileImage, setIsUploadingProfileImage] = useState(false);
-  const [cvDraftState, setCvDraftState] = useState({
-    isDirty: false,
-    diff: null,
-    payload: null,
-    sourceProfileId: "",
-    targetProfileId: "",
-    revision: 0,
-    updatedAt: null
-  });
+  const [cvDraftState, setCvDraftState] = useState(createEmptyCvDraftState);
   const [activeView, setActiveView] = useState("find");
   const [isScrapingEnabled, setIsScrapingEnabled] = useState(true);
   const [createMode, setCreateMode] = useState("newbie");
@@ -150,6 +142,7 @@ export default function App() {
     initializeJobCvContext,
     handleSelectJob,
     handleChooseCreateJobCv,
+    handleStartStandaloneCv,
     handleChooseBranchJobCv,
     handleBackToResults,
     handleSetView,
@@ -401,7 +394,7 @@ export default function App() {
         const scrapingEnabled = health?.scraping_enabled !== false;
         setIsScrapingEnabled(scrapingEnabled);
         if (!scrapingEnabled) {
-          handleSetView("create");
+          handleStartStandaloneCv();
           setCreateMode("newbie");
         }
       } catch (_err) {
@@ -563,6 +556,7 @@ export default function App() {
     setPdfPreviewUrl(null);
     setPendingPreviewSaveCount(0);
     clearPreviewTracking();
+    resetCvDraftState();
   };
   clearCreatePreviewStateRef.current = clearCreatePreviewState;
 
@@ -685,7 +679,8 @@ export default function App() {
     preparePreviewForReview,
     requestOneTimeCreatePreviewRender,
     setAutosaveSnapshotFromPayload,
-    syncAutosaveSnapshotFromCurrentPayload
+    syncAutosaveSnapshotFromCurrentPayload,
+    resetCvDraftState
   } = useCreateCvWorkflowController({
     isCreateWorkflowMode,
     isManagingProfiles,
@@ -1034,7 +1029,7 @@ export default function App() {
     onLmTimeoutChange: setLmTimeout,
     onBackToLibrary: () => { handleSetView("create"); setCreateMode("advanced"); setLibraryRequest((value) => value + 1); },
     libraryRequest,
-    onStartNewCv: () => { handleSetView("create"); setCreateMode("newbie"); },
+    onStartNewCv: () => { handleStartStandaloneCv(); setCreateMode("newbie"); },
     isNewbieCreateMode,
     cvTemplateId,
     onTemplateIdChange: handleTemplateIdChange,

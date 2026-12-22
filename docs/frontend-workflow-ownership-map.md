@@ -18,6 +18,9 @@ It reflects:
 ## W1 CV workflow domain
 - `frontend/src/hooks/useW1CvWorkflowStateMachine.js`
   - Owns W1 transitions for integrated CV wizard flow.
+  - Shares fresh-draft initialization between W1 Create and
+    `handleStartStandaloneCv`; standalone starts without an existing document
+    ID, source text, job context or review.
 - `frontend/src/workflow/contracts/w1CvWorkflowContract.js`
   - Owns canonical states and invariant/transition helpers.
 - `frontend/src/components/workflows/JobSearchCreateCvWorkflowView.jsx`
@@ -42,6 +45,8 @@ Required invariants:
   - Owns preview orchestration and autosave policy behavior.
   - Exposes save status, save errors, and explicit save/retry through the same autosave operation.
   - Saves every 20 seconds and on step leave; editing during an in-flight save remains pending.
+  - `resetCvDraftState` clears the prior draft payload and save baselines when
+    the workflow starts a fresh document.
 
 ## Shared review workspace and design system
 - `frontend/src/theme.js`
@@ -145,7 +150,7 @@ switch/new actions remain disabled while changes need saving.
 ### My CVs document-list validation (issue #35)
 
 - Focused regression:
-  `cd frontend && npm run test:run -- src/components/CvProfileList.test.jsx src/hooks/useCvProfilesController.test.jsx src/components/CvReviewWorkspace.test.jsx`.
+  `cd frontend && npm run test:run -- src/components/CvProfileList.test.jsx src/hooks/useCvProfilesController.test.jsx src/hooks/useW1CvWorkflowStateMachine.test.jsx src/components/CvReviewWorkspace.test.jsx`.
   Covers document ordering/metadata, row action IDs, retryable load failures
   versus empty/loading states, non-overwriting copies and failed-copy reporting.
 - Full frontend regression: `cd frontend && npm run test:run`.
@@ -176,6 +181,16 @@ switch/new actions remain disabled while changes need saving.
 - New CV starts standalone at step 1 and reaches CV text at step 3. W1 Create
   uses the same steps; W1 Branch-Review starts at step 5, exposes exactly
   `Adapt CV to new job`, and makes zero parse requests on entry.
+- The Standards review caught retained-document state on New CV. Reproduction:
+  open an existing HipsterCV document, start New CV, select AwesomeCV and leave
+  step 1; before the fix this wrote to the existing document. After shared
+  fresh-session initialization, CV text is empty, no old review remains, the
+  source keeps HipsterCV, and there are **zero writes after step leave and
+  21 seconds** (beyond the autosave interval). The focused workflow test covers
+  clearing source identity, text, job context and review.
+- Final validation: **38 tests across 7 files pass**, production build passes.
+  Only the Standards review ran; the second/Spec axis was replaced by the
+  documented Playwright checks as requested.
 - Browser bridge native-click/download-event waits timed out; action checks
   used Playwright locators with DOM-dispatched clicks and inspected the
   generated download anchor. Touch-target geometry was measured, not a physical
