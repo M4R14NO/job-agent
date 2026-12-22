@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Button } from "@chakra-ui/react";
 import { ArrowLeft, ArrowRight, ChevronDown, Eye, EyeOff, WandSparkles } from "lucide-react";
 import TemplateStep from "./TemplateStep";
 import LanguageStep from "./LanguageStep";
@@ -33,22 +33,10 @@ export default function CvNewbieFlow({
   showResumeExample,
   onToggleResumeExample
 }) {
-  const stepperRef = useRef(null);
   const stepIndex = Math.max(0, stepOrder.indexOf(step));
   const canGoNext = canAdvanceFromStep(step);
   const resolvedReviewLabel = reviewActionLabel || "Generate draft";
   const resolvedReviewDisabled = Boolean(reviewActionDisabled);
-
-  useEffect(() => {
-    const stepper = stepperRef.current;
-    const activeStep = stepper?.querySelector('[aria-selected="true"]');
-    if (!activeStep) return undefined;
-    const observer = new ResizeObserver(() => {
-      activeStep.scrollIntoView({ block: "nearest", inline: "nearest" });
-    });
-    observer.observe(stepper);
-    return () => observer.disconnect();
-  }, [step]);
 
   const headerNote = (() => {
     if (step === "review") {
@@ -113,9 +101,9 @@ export default function CvNewbieFlow({
   const wizardHeader = {
     navigation: (
       <div className="cv-review-navigation">
-        <button type="button" className="secondary" onClick={onBack}>
+        <Button variant="ghost" onClick={onBack} disabled={stepIndex === 0}>
           <ArrowLeft size={14} aria-hidden="true" /> Back
-        </button>
+        </Button>
         <details className="cv-document-menu cv-review-step-menu">
           <summary aria-label="Jump to CV step">
             Step {stepIndex + 1} of {stepOrder.length}<ChevronDown size={16} aria-hidden="true" />
@@ -135,12 +123,12 @@ export default function CvNewbieFlow({
       </div>
     ),
     action: (
-      <button type="button" className={`${hasDraft ? "secondary" : "primary"} cv-step-next`}
+      <Button variant={hasDraft ? "outline" : "solid"} colorPalette="blue" className={`${hasDraft ? "secondary" : "primary"} cv-step-next`}
         onClick={onGenerateDraft} disabled={resolvedReviewDisabled} aria-busy={isGeneratingDraft}>
         {isGeneratingDraft ? <span className="cv-step-spinner" aria-hidden="true" />
           : <WandSparkles size={14} aria-hidden="true" />}
         {isGeneratingDraft ? "Generating..." : resolvedReviewLabel}
-      </button>
+      </Button>
     ),
     status: (
       <>
@@ -161,32 +149,9 @@ export default function CvNewbieFlow({
 
   return (
     <div className={`cv-newbie-flow${step === "review" ? " is-review" : ""}`}>
-      {step !== "review" && <div className="cv-stepper-shell">
-        <div ref={stepperRef} className="cv-stepper is-compact" role="tablist" aria-label="CV creation steps">
-          {stepOrder.map((stepId, index) => {
-            const isActive = stepId === step;
-            const isComplete = index < stepIndex;
-            return (
-              <button
-                key={stepId}
-                type="button"
-                className={`cv-step${isActive ? " is-active" : ""}${isComplete ? " is-complete" : ""}`}
-                onClick={() => onStepChange(stepId)}
-                role="tab"
-                aria-selected={isActive}
-              >
-                <span className="cv-step-index">{index + 1}</span>
-                <span className="cv-step-text">
-                  <span className="cv-step-title">{stepLabelMap[stepId]}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>}
-
       <div className="cv-step-card">
         {step !== "review" && <div className={`cv-step-card-header${headerNote ? " has-note" : ""}`}>
+          {wizardHeader.navigation}
           {headerNote ? (
             <div className="cv-step-note cv-step-header-note" role="note" aria-label="Step guidance">
               {headerNote}
@@ -194,33 +159,23 @@ export default function CvNewbieFlow({
           ) : null}
           <div className="cv-step-actions">
             {step === "resume" ? (
-              <button
+              <Button variant="ghost"
                 type="button"
-                className="secondary"
                 onClick={onToggleResumeExample}
               >
                 {showResumeExample ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
                 {showResumeExample ? "Hide example" : "Show example"}
-              </button>
+              </Button>
             ) : null}
-            <button
-              type="button"
-              className="secondary"
-              onClick={onBack}
-              disabled={stepIndex === 0}
-            >
-              <ArrowLeft size={14} aria-hidden="true" />
-              Back
-            </button>
-            <button
+            <Button colorPalette="blue"
                 type="button"
-                className="primary cv-step-next"
+                className="cv-step-next"
                 onClick={onNext}
                 disabled={!canGoNext}
               >
                 Next
                 <ArrowRight size={14} aria-hidden="true" />
-            </button>
+            </Button>
           </div>
         </div>}
         {renderStepContent()}

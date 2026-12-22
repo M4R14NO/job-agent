@@ -13,6 +13,20 @@ const render = (element) => renderToStaticMarkup(<ChakraProvider value={system}>
 const workspace = (props) => render(<CvReviewWorkspace profileId="example-cv" onSave={() => {}} {...props} />);
 
 describe("shared review workspace", () => {
+  it("uses the same compact step navigation before generation and when returning to CV text", () => {
+    const markup = render(<CvNewbieFlow
+      step="resume"
+      stepOrder={["template", "language", "resume", "job", "review"]}
+      stepLabelMap={{ template: "Template", language: "Language", resume: "CV text", job: "Job context", review: "Edit CV" }}
+      canAdvanceFromStep={() => true}
+      resumeText="Alex Rivers"
+      reviewContent={() => null}
+    />);
+    expect(markup).toContain('aria-label="Jump to CV step"');
+    expect(markup).toContain("Step 3 of 5");
+    expect(markup).not.toContain('aria-label="CV creation steps"');
+    expect(markup).toContain("Next");
+  });
   it("places review navigation in the document header instead of five step cards", () => {
     const markup = render(<CvNewbieFlow
       step="review"
@@ -228,6 +242,23 @@ describe("shared review workspace", () => {
     })).toContain('aria-label="Text align"');
   });
 
+  it("places the photo upload and a visual switch in Design, not before the content fields", () => {
+    const markup = manage({
+      cvReview: { canonical: profile, templateId: "awesomecv" },
+      onShowProfileImageChange: () => {},
+      onUploadProfileImage: () => {},
+      onClearProfileImage: () => {}
+    });
+    const designStart = markup.indexOf('aria-labelledby="', markup.indexOf('-design-panel" class='));
+    const upload = markup.indexOf('aria-label="Upload profile image"');
+    expect(upload).toBeGreaterThan(designStart);
+    expect(upload).toBeLessThan(markup.indexOf('aria-label="PDF preview"'));
+    expect(markup).toContain('role="switch"');
+    expect(markup).toContain("cv-photo-switch-track");
+    expect(markup.slice(markup.indexOf('-content-panel" class='), designStart)).not.toContain('type="file"');
+    expect(markup).not.toContain("<h2>Content</h2>");
+  });
+
   it("uses the workspace in W1 branch-review and keeps adaptation a secondary, explicit action", () => {
     const markup = render(<JobSearchCreateCvWorkflowView viewModel={{
       selectedJob: { title: "Engineer", company: "Example" },
@@ -246,7 +277,7 @@ describe("shared review workspace", () => {
     expect(markup).toContain("Download PDF");
     expect(markup).toContain('aria-label="Jump to CV step"');
     expect(markup).not.toContain('aria-label="CV creation steps"');
-    expect(markup).toMatch(/class="secondary cv-step-next"/);
+    expect(markup).toMatch(/class="[^"]*secondary cv-step-next[^"]*"/);
     expect(markup).not.toContain("Generating...");
   });
 });

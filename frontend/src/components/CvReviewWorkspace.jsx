@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Badge, Button, IconButton } from "@chakra-ui/react";
 import { ArrowLeft, Check, ChevronDown, Download, FileText, MoreHorizontal, RefreshCw, Save, Minus, Plus, MoveHorizontal } from "lucide-react";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
@@ -37,6 +37,7 @@ export default function CvReviewWorkspace({
   const [editorTab, setEditorTab] = useState("content");
   const [editorWidth, setEditorWidth] = useState(45);
   const bodyRef = useRef(null);
+  const workspaceRef = useRef(null);
   const dragRef = useRef(null);
   const id = useId();
   const resize = (value) => setEditorWidth(Math.min(75, Math.max(25, value)));
@@ -52,6 +53,22 @@ export default function CvReviewWorkspace({
       : tabs[(tabs.indexOf(editorTab) + (event.key === "ArrowRight" ? 1 : 2)) % tabs.length], true);
   };
   const hasDraft = Boolean(profileId);
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return undefined;
+    const fitViewport = () => {
+      const top = workspace.getBoundingClientRect().top + window.scrollY;
+      workspace.style.setProperty("--workspace-top", `${top}px`);
+    };
+    fitViewport();
+    const observer = new ResizeObserver(fitViewport);
+    observer.observe(workspace.parentElement);
+    window.addEventListener("resize", fitViewport);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fitViewport);
+    };
+  }, [hasDraft]);
   const isSaving = saveState?.status === "saving";
   const saveLabel = {
     saving: "Saving changes...",
@@ -104,7 +121,7 @@ export default function CvReviewWorkspace({
   }
 
   return (
-    <section className="cv-workspace" aria-label="CV workspace">
+    <section ref={workspaceRef} className="cv-workspace" aria-label="CV workspace">
       <header className={`cv-workspace-toolbar${wizardHeader ? " has-wizard" : ""}`}>
         {wizardHeader?.navigation}
         {onBack && !wizardHeader && <Button variant="ghost" size="sm" onClick={onBack} aria-label={backLabel} className="cv-document-back">
@@ -161,6 +178,7 @@ export default function CvReviewWorkspace({
           <div className="cv-document-popover">
             <strong className="cv-document-full-name">{profileId}</strong>
             {wizardHeader && onBack && <button type="button" onClick={onBack}>{backLabel}</button>}
+            {wizardHeader && <div className="cv-review-menu-action">{wizardHeader.action}</div>}
             <button type="button" disabled={!onSave || !saveState?.canSave || isSaving} onClick={onSave}>
               {isSaving ? "Saving changes..." : saveState?.status === "error" ? "Retry save" : "Save changes"}
             </button>

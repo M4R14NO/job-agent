@@ -65,8 +65,9 @@ Required invariants:
   - Below 961 px, Edit CV/PDF preview switches replace the split; the bounded
     editor and PDF scrollers stay mounted across view changes and rotation.
   - The shared wizard also keeps review mounted while other steps are visible, preventing stale remounts during step-leave autosaves.
-  - The wizard keeps the selected step visible when its horizontal stepper resizes.
-  - Steps 1-4 retain their stepper. Step 5 supplies `wizardHeader` navigation,
+  - All five wizard steps use the same compact Back/step disclosure navigation.
+    Steps 1-4 keep their Next/example actions; there is no separate five-card stepper.
+    Step 5 supplies `wizardHeader` navigation,
     AI action and status through the existing review render boundary to the
     document header. Back and the native disclosure jump menu call the wizard's
     existing transitions (including step-leave autosave); the review editor stays
@@ -74,13 +75,21 @@ Required invariants:
   - Generation shows a slim indeterminate status strip below the document toolbar,
     removed on completion. Failures use an alert beside the existing retryable AI
     action. Branch-review never starts generation on entry.
+  - The workspace fills the remaining dynamic viewport from its measured document
+    offset, with a flex-bounded body instead of a fixed 480 px minimum. Active review
+    removes outer app/W1 card padding and redundant W1 headings. Desktop document
+    and pane toolbars are 56 px each; preview status stays beside the update action.
+    Mobile AI actions live in the document menu, keeping its header to one row.
+  - My CVs library navigation hides (but does not unmount) the workspace and offers
+    Back to editor. The library and full-height editor are never stacked.
 - `frontend/src/components/review-workspace.css`
   - Scoped workspace layout and styling; the desktop editor scrolls independently of the PDF.
 - `frontend/src/components/CvDesignControls.jsx`
   - Shared Design UI consumed by My CVs, standalone Create and W1 create/branch-review.
     Template, color and photo visibility live here, not in the workspace PDF card.
     Both current templates support color/photo; only HipsterCV supports header
-    alignment and title/subtitle sizes. Uploading the photo remains in Content.
+    alignment and title/subtitle sizes. Workspace photo upload/removal and a visual
+    on/off switch live in Design; the legacy non-workspace editor retains its upload.
     Changes use the existing save/render payloads and explicit Update preview.
     The non-workspace PDF card also reuses these controls rather than maintaining
     a second set of template settings.
@@ -104,6 +113,8 @@ Required invariants:
   - Owns preview request exclusion and successful-render acknowledgement. Keeps the previous PDF while updating or on failure, ignores superseded responses, and subtracts only the successful saves captured when the render started.
 - `frontend/src/components/CvReview.jsx`
   - In workspace mode, supports focused section editing and an all-sections view for ordering.
+  - Omits the duplicate Content heading and photo upload above personal fields;
+    focused sections use a flat layout, with advanced/rewrite cards kept secondary.
   - Discards outdated mapping responses so late previews cannot overwrite newer edits.
   - Read-only review retains its advanced layout.
 
