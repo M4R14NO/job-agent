@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Badge, Button, IconButton } from "@chakra-ui/react";
 import { ArrowLeft, Check, ChevronDown, Download, FileText, MoreHorizontal, RefreshCw, Save, Minus, Plus, MoveHorizontal } from "lucide-react";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
@@ -26,17 +26,29 @@ export default function CvReviewWorkspace({
   pendingPreviewSaveCount = 0,
   previewIsStale = false,
   pdfError,
-  layoutRef,
-  layoutStyle,
-  previewRef,
-  onResizeStart,
+  design,
   preview,
   children
 }) {
   const [mobilePane, setMobilePane] = useState("edit");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [zoom, setZoom] = useState(100);
+  const [editorTab, setEditorTab] = useState("content");
+  const [editorWidth, setEditorWidth] = useState(45);
+  const bodyRef = useRef(null);
+  const dragRef = useRef(null);
   const id = useId();
+  const resize = (value) => setEditorWidth(Math.min(75, Math.max(25, value)));
+  const selectTab = (tab, focus = false) => {
+    setEditorTab(tab);
+    if (focus) document.getElementById(`${id}-${tab}-tab`)?.focus({ preventScroll: true });
+  };
+  const handleTabKeyDown = (event) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    selectTab(event.key === "Home" ? "content" : event.key === "End" ? "design"
+      : editorTab === "content" ? "design" : "content", true);
+  };
   const hasDraft = Boolean(profileId);
   const isSaving = saveState?.status === "saving";
   const saveLabel = {
@@ -155,7 +167,7 @@ export default function CvReviewWorkspace({
             {onNew && <button type="button" disabled={navigationBusy || saveState?.hasChanges} onClick={onNew}>New CV</button>}
             {onJobDetails && <button type="button" onClick={onJobDetails}>Job details & AI tailoring (optional)</button>}
             {typeof children === "function" && <button type="button" onClick={(event) => {
-              setAdvancedOpen(true); setMobilePane("edit"); event.currentTarget.closest("details").open = false;
+              setAdvancedOpen(true); setMobilePane("edit"); selectTab("content"); event.currentTarget.closest("details").open = false;
             }}>CV copies & advanced settings</button>}
           </div>
         </details>
@@ -179,19 +191,65 @@ export default function CvReviewWorkspace({
           onClick={() => setMobilePane("preview")}
         >PDF preview</Button>
       </div>
-      <div className="cv-workspace-body" ref={layoutRef} style={layoutStyle} data-mobile-pane={mobilePane}>
-        <div id={`${id}-preview`} ref={previewRef} className="cv-workspace-preview" aria-label="PDF preview and design">
-          {typeof preview === "function" ? preview({ toolbar, zoom }) : <>{toolbar}{preview}</>}
+      <div className="cv-workspace-body" ref={bodyRef}
+        style={{ "--workspace-editor-ratio": `${editorWidth}fr`, "--workspace-preview-ratio": `${100 - editorWidth}fr` }}
+        data-mobile-pane={mobilePane}>
+        <div id={`${id}-editor`} className="cv-workspace-editor" aria-label="CV editor">
+          <div className="cv-workspace-tabs" role="tablist" aria-label="CV editor tabs" onKeyDown={handleTabKeyDown}>
+            {["content", "design"].map((tab) => <button key={tab} type="button"
+              id={`${id}-${tab}-tab`} role="tab" aria-selected={editorTab === tab}
+              aria-controls={`${id}-${tab}-panel`} tabIndex={editorTab === tab ? 0 : -1}
+              onClick={() => selectTab(tab)}>{tab === "content" ? "Content" : "Design"}</button>)}
+          </div>
+          <div id={`${id}-content-panel`} className="cv-workspace-tab-panel" role="tabpanel"
+            aria-labelledby={`${id}-content-tab`} hidden={editorTab !== "content"}>
+            {typeof children === "function" ? children({ advancedOpen, setAdvancedOpen }) : children}
+          </div>
+          <div id={`${id}-design-panel`} className="cv-workspace-tab-panel" role="tabpanel"
+            aria-labelledby={`${id}-design-tab`} hidden={editorTab !== "design"}>
+            {design}
+          </div>
         </div>
         <div
           className="cv-workspace-divider"
           role="separator"
+          tabIndex={0}
           aria-orientation="vertical"
           aria-label="Resize preview and editor panels"
-          onMouseDown={onResizeStart}
+          aria-controls={`${id}-editor ${id}-preview`}
+          aria-valuemin={25}
+          aria-valuemax={75}
+          aria-valuenow={Math.round(editorWidth)}
+          aria-valuetext={`${Math.round(editorWidth)}% editor`}
+          onKeyDown={(event) => {
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+            event.preventDefault();
+            resize(event.key === "Home" ? 25 : event.key === "End" ? 75
+              : editorWidth + (event.key === "ArrowRight" ? 1 : -1) * (event.shiftKey ? 10 : 5));
+          }}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            dragRef.current = { x: event.clientX, width: editorWidth };
+            event.currentTarget.setPointerCapture(event.pointerId);
+            event.currentTarget.focus({ preventScroll: true });
+            event.preventDefault();
+          }}
+          onPointerMove={(event) => {
+            const width = bodyRef.current?.clientWidth - 12;
+            if (!dragRef.current || !width) return;
+            resize(dragRef.current.width + (event.clientX - dragRef.current.x) / width * 100);
+          }}
+          onPointerUp={(event) => {
+            dragRef.current = null;
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+          }}
+          onPointerCancel={() => { dragRef.current = null; }}
+          onLostPointerCapture={() => { dragRef.current = null; }}
         />
-        <div id={`${id}-editor`} className="cv-workspace-editor" aria-label="CV content">
-          {typeof children === "function" ? children({ advancedOpen, setAdvancedOpen }) : children}
+        <div id={`${id}-preview`} className="cv-workspace-preview" aria-label="PDF preview">
+          {typeof preview === "function" ? preview({ toolbar, zoom }) : <>{toolbar}{preview}</>}
         </div>
       </div>
     </section>

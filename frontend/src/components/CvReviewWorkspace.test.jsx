@@ -136,8 +136,38 @@ describe("shared review workspace", () => {
     expect(markup).toContain("2");
     expect(markup).toContain('aria-label="Zoom options"');
     expect(markup).toContain('aria-label="Zoom in"');
-    expect(markup.indexOf('aria-label="PDF preview and design"'))
+    expect(markup.indexOf('aria-label="PDF preview"'))
       .toBeLessThan(markup.indexOf('aria-label="PDF preview toolbar"'));
+  });
+
+  it("starts with Content on the left and keeps Design outside the PDF pane", () => {
+    const markup = workspace({
+      children: <input aria-label="CV input" defaultValue="Alex" />,
+      design: <select aria-label="Template"><option>AwesomeCV</option></select>,
+      preview: ({ toolbar }) => <div>{toolbar}</div>
+    });
+    expect(markup).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Content/);
+    expect(markup).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>Design/);
+    expect(markup.indexOf('aria-label="CV input"')).toBeLessThan(markup.indexOf('aria-label="PDF preview"'));
+    expect(markup.indexOf('aria-label="Template"')).toBeLessThan(markup.indexOf('aria-label="PDF preview"'));
+    expect(markup).toMatch(/role="separator"[^>]*tabindex="0"/);
+    expect(markup).toContain('aria-valuenow="45"');
+  });
+
+  it("offers only supported template settings in Design, never in the PDF pane", () => {
+    const markup = manage({
+      cvReview: { canonical: profile, templateId: "awesomecv" },
+      onTemplateIdChange: () => {},
+      onThemeColorChange: () => {},
+      onHipsterHeaderAlignChange: () => {}
+    });
+    expect(markup).toContain('aria-label="Template"');
+    expect(markup).not.toContain('aria-label="Text align"');
+    expect(markup.slice(markup.indexOf('aria-label="PDF preview"'))).not.toContain('aria-label="Template"');
+    expect(manage({
+      cvReview: { canonical: profile, templateId: "hipstercv" },
+      onHipsterHeaderAlignChange: () => {}
+    })).toContain('aria-label="Text align"');
   });
 
   it("uses the workspace in W1 branch-review and keeps adaptation a secondary, explicit action", () => {

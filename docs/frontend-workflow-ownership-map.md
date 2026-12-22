@@ -55,10 +55,25 @@ Required invariants:
   - Desktop exposes Save changes and the primary Download PDF directly; mobile exposes them and output language through the touch-accessible action menu.
   - The action menu opens the existing CV copies & advanced settings editor through controlled state, without duplicating its save/copy operations.
   - Keeps both panes mounted when switching mobile views so edits are not lost.
+  - Owns the desktop split: Content/Design editor on the left (initially 45%),
+    PDF on the right (55%), excluding the 12 px separator. Pointer capture and
+    Arrow Left/Right (5 percentage points; Shift: 10), Home/End (25/75) resize
+    the editor without tying behavior to an app view or the legacy layout hook.
+  - Content starts selected. Both tab panels remain mounted and retain their
+    independent scroll offsets. Arrow Left/Right and Home/End move tab focus
+    without scrolling the document; switching tabs does not request a PDF.
+  - Below 961 px, Edit CV/PDF preview switches replace the split; the bounded
+    editor and PDF scrollers stay mounted across view changes and rotation.
   - The shared wizard also keeps review mounted while other steps are visible, preventing stale remounts during step-leave autosaves.
   - The wizard keeps the selected step visible when its horizontal stepper resizes.
 - `frontend/src/components/review-workspace.css`
   - Scoped workspace layout and styling; the desktop editor scrolls independently of the PDF.
+- `frontend/src/components/CvDesignControls.jsx`
+  - Shared Design UI consumed by My CVs, standalone Create and W1 create/branch-review.
+    Template, color and photo visibility live here, not in the workspace PDF card.
+    Both current templates support color/photo; only HipsterCV supports header
+    alignment and title/subtitle sizes. Uploading the photo remains in Content.
+    Changes use the existing save/render payloads and explicit Update preview.
 - `frontend/src/components/PdfPreview.jsx`
   - Renders all pages with local PDF.js assets instead of relying on a browser PDF plugin. Each preview URL owns a separate render task, destroyed on replacement.
   - Zoom is relative to the available page width (100% fits). Resizing or zooming redraws the loaded PDF at display density without a new backend request.
@@ -142,6 +157,38 @@ switch/new actions remain disabled while changes need saving.
   `document.documentElement.scrollWidth <= innerWidth`. At increased zoom,
   the PDF region's scroll width exceeds its client width without page
   overflow. The same checks passed for My CVs and both W1 paths.
+
+### Split-workspace validation (issue #31)
+
+- Focused regression: `cd frontend && npm run test:run -- src/components/CvReviewWorkspace.test.jsx`.
+  Covers Content-first tabs, editor-before-PDF order, accessible initial separator
+  value, Design controls outside the PDF, and template-dependent settings.
+- Full frontend regression: `cd frontend && npm run test:run`.
+- Production build: `cd frontend && npm run build`; this JSX project has no
+  separate typecheck command.
+- Shared-browser Playwright used synthetic profiles/search/parse responses and
+  intercepted profile writes. Save-error tests used an isolated browser fetch
+  interceptor, restored afterwards. No existing user CV was edited.
+- Desktop measured a 1302 px body: 580.5 px editor, 12 px separator, 709.5 px PDF
+  (45:55 of usable width). Arrow Right changed 45 to 50%; pointer drag resized
+  the split. Content and PDF scroll positions survived Content/Design switches,
+  as did inputs and 125% zoom, with no additional render on tab switching.
+- HipsterCV alignment changed in Design; an explicit Update preview sent
+  `template_id: hipstercv` and `header_text_align: center` to the real local
+  render endpoint (HTTP 200, `application/pdf`), displayed by PDF.js.
+- My CVs, standalone Create, W1 Create and W1 Branch-Review exercised the shared
+  tabs and mobile editor/PDF switches at **360 x 800** and **390 x 844** CSS px.
+  Branch-Review opened step 5 with zero parse/adaptation calls and the exact
+  `Adapt CV to new job` CTA. New CV returned W1 to step 1.
+- Mobile reproduction: edit First name, scroll Content, select Design, switch
+  to PDF and back; rotate to landscape and back, then verify the selected tab,
+  field value and Content/PDF offsets. Increase PDF zoom before switching views
+  and verify it remains selected. Visible workspace buttons/selects/menu
+  summaries measured at least 44 x 44 px; document scroll widths were 345/375 px
+  at 360/390 px viewports (no horizontal page overflow).
+- Guided Create remained manual after edits and step-leave saves. A real
+  20-second autosave with an injected HTTP 503 retained edits and the prior badge
+  count (4); successful Retry save advanced it to 5 without rendering a PDF.
 
 ## Profile domain
 - `frontend/src/hooks/useCvProfilesController.js`

@@ -229,10 +229,10 @@ export function PdfPreviewCard({
 
   return (
     <div className={`panel-card pdf-preview-card${disabled ? " is-disabled" : ""}`}>
-      <div className="panel-header">
+      {!workspaceMode && <div className="panel-header">
         <div>
           <p className="eyebrow">PDF preview</p>
-          <h2>{workspaceMode ? "Preview & design" : "Rendered CV"}</h2>
+          <h2>Rendered CV</h2>
         </div>
         <div className="pdf-preview-actions">
           <div className="pdf-preview-controls-row">
@@ -361,7 +361,7 @@ export function PdfPreviewCard({
             </div>
           )}
         </div>
-      </div>
+      </div>}
       <div className="pdf-preview-container">
         {previewToolbar}
         {disabled ? (

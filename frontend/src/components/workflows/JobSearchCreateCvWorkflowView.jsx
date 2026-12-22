@@ -3,6 +3,7 @@ import CvEntry from "../CvEntry";
 import CvReview from "../CvReview";
 import CvDraftWizard from "../cvNewbie/CvDraftWizard";
 import CvReviewWorkspace from "../CvReviewWorkspace";
+import CvDesignControls from "../CvDesignControls";
 
 export default function JobSearchCreateCvWorkflowView({ viewModel }) {
   const [showWorkspaceJobDetails, setShowWorkspaceJobDetails] = useState(false);
@@ -54,9 +55,6 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
     isDraftProfileActive,
     showW1TailorAction,
     buildCompanySuffixProfileId,
-    reviewLayoutRef,
-    reviewLayoutStyle,
-    reviewSectionRef,
     pdfPreviewUrl,
     isPdfGenerating,
     isPdfDownloading,
@@ -73,7 +71,6 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
     saveState,
     onSave,
     pdfError,
-    handleReviewResizeStart,
     selectedModel,
     modelError,
     lmTimeout,
@@ -222,10 +219,22 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                           pendingPreviewSaveCount={pendingPreviewSaveCount}
                           previewIsStale={previewIsStale}
                           pdfError={pdfError}
-                          layoutRef={reviewLayoutRef}
-                          layoutStyle={reviewLayoutStyle}
-                          previewRef={reviewSectionRef}
-                          onResizeStart={handleReviewResizeStart}
+                          design={<CvDesignControls
+                            templateId={cvReview?.templateId || cvTemplateId}
+                            onTemplateIdChange={handleTemplateIdChange}
+                            themeColor={resolveTemplateThemeColor(cvReview?.templateId || cvTemplateId || "awesomecv")}
+                            onThemeColorChange={handleThemeColorChange}
+                            showProfileImage={applicationContext.show_profile_image !== false}
+                            onShowProfileImageChange={handleShowProfileImageChange}
+                            hasProfileImage={Boolean(applicationContext.profile_image)}
+                            hipsterHeaderAlign={applicationContext.header_text_align}
+                            onHipsterHeaderAlignChange={handleHipsterHeaderAlignChange}
+                            hipsterHeaderTitleSize={applicationContext.header_title_size}
+                            onHipsterHeaderTitleSizeChange={handleHipsterHeaderTitleSizeChange}
+                            hipsterHeaderSubtitleSize={applicationContext.header_subtitle_size}
+                            onHipsterHeaderSubtitleSizeChange={handleHipsterHeaderSubtitleSizeChange}
+                            disabled={isPdfGenerating}
+                          />}
                           preview={({ toolbar, zoom }) => (
                             <PdfPreviewCard
                               workspaceMode
@@ -235,19 +244,6 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                               pdfUrl={pdfPreviewUrl}
                               isGenerating={isPdfGenerating}
                               isDownloading={isPdfDownloading}
-                              templateId={cvReview?.templateId || cvTemplateId}
-                              onTemplateIdChange={handleTemplateIdChange}
-                              themeColor={resolveTemplateThemeColor(cvReview?.templateId || cvTemplateId || "awesomecv")}
-                              onThemeColorChange={handleThemeColorChange}
-                              showProfileImage={applicationContext.show_profile_image !== false}
-                              onShowProfileImageChange={handleShowProfileImageChange}
-                              hasProfileImage={Boolean(applicationContext.profile_image)}
-                              hipsterHeaderAlign={applicationContext.header_text_align || "right"}
-                              onHipsterHeaderAlignChange={handleHipsterHeaderAlignChange}
-                              hipsterHeaderTitleSize={applicationContext.header_title_size || "Huge"}
-                              onHipsterHeaderTitleSizeChange={handleHipsterHeaderTitleSizeChange}
-                              hipsterHeaderSubtitleSize={applicationContext.header_subtitle_size || "Large"}
-                              onHipsterHeaderSubtitleSizeChange={handleHipsterHeaderSubtitleSizeChange}
                               onUpdate={handleUpdatePdfPreview}
                               onDownload={handleDownloadPdf}
                               unsyncedSaveCount={pendingPreviewSaveCount}
