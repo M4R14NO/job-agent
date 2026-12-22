@@ -3428,6 +3428,12 @@ export default function CvReview({
     );
   };
 
+  const openWorkspaceSection = (key) => {
+    setFocusedSection(key);
+    pendingSectionFocus.current = key;
+    setExpandedSections((previous) => ({ ...previous, [key]: true }));
+  };
+
   return (
     <div className={`panel-card cv-editor${readOnly ? " is-readonly" : ""}`}>
       {!workspaceMode && <div className="panel-header">
@@ -3500,14 +3506,7 @@ export default function CvReview({
             <div className="workspace-section-picker">
               <label htmlFor={`${fieldId}-section`}>Jump to section</label>
               <select id={`${fieldId}-section`} aria-label="Jump to section" value=""
-                onChange={(event) => {
-                  const key = event.target.value;
-                  setFocusedSection(key);
-                  if (key !== "all") {
-                    pendingSectionFocus.current = key;
-                    setExpandedSections((previous) => ({ ...previous, [key]: true }));
-                  }
-                }}>
+                onChange={(event) => openWorkspaceSection(event.target.value)}>
                 <option value="" disabled>Jump to section...</option>
                 <option value="basics">Personal information</option>
                 {isHipsterTemplate ? <option value="contact">Contact heading</option> : null}
@@ -3531,20 +3530,14 @@ export default function CvReview({
             ] : [{ id: "single", label: "CV", order: sectionOrder }]}
             onAdd={(key) => {
               toggleSection(key);
-              setFocusedSection(key);
-              pendingSectionFocus.current = key;
-              setExpandedSections((previous) => ({ ...previous, [key]: true }));
+              openWorkspaceSection(key);
             }}
             onReorder={(zone, order) => {
               if (zone === "single") setSectionOrder(order);
               else if (zone === "sidebar") applyHipsterOrders(order, hipsterSectionOrders.main);
               else applyHipsterOrders(hipsterSectionOrders.sidebar, order);
             }}
-            onEdit={(key) => {
-              setFocusedSection(key);
-              pendingSectionFocus.current = key;
-              setExpandedSections((previous) => ({ ...previous, [key]: true }));
-            }}
+            onEdit={openWorkspaceSection}
           />}
 
           <div className="sub-card cv-rewrite-card">

@@ -194,6 +194,29 @@ switch/new actions remain disabled while changes need saving.
   These checks passed; a min-content grid overflow in the managed workspace was
   fixed. A **390 x 500** reduced viewport also passed to simulate keyboard space.
 
+  A real on-device software keyboard is not provided by desktop Playwright;
+  repeat the last-section/return check on a phone with its keyboard open.
+- Standalone Create: generate a sample CV, save with a unique test ID, edit a
+  field and observe successful interval/step-leave saves without automatic PDF
+  requests. Restore test values afterwards. The preview badge must increment
+  only after successful persistence, not on disclosure changes or failed saves.
+  Actual consecutive saves were **20,007 ms** apart; step-leave persistence and
+  manual preview passed. A one-shot HTTP 503 save fixture left the badge unchanged;
+  retry and restoring the sample field both persisted successfully.
+- W1: the local backend reports scraping disabled. Only health/search responses
+  were temporarily replaced in the browser with a synthetic Example Labs job;
+  CV generation, mapping and persistence used the real backend. Branch from the
+  sample CV: review opened at step 5 with **Adapt CV to new job**, persisted
+  content matched the source, and switching Content/Job & AI did not request
+  parsing or rewriting. W1 Create generated a fresh sample through the wizard.
+  Both W1 paths passed the same jump/focus, keyboard and three viewport checks.
+  My CVs and standalone Create also passed those viewport checks.
+- Explicit PDF render requests before/after closing Additional details and
+  Collapse all had identical payloads. Browser fixtures and all three temporary
+  test profiles were removed afterwards.
+- Final frontend validation: **41 tests in 7 files passed** and the production
+  build passed (existing Vite deprecation/chunk-size warnings only).
+
 ### Adding and organizing sections validation (issue #39)
 
 - Focused regression:
@@ -201,7 +224,9 @@ switch/new actions remain disabled while changes need saving.
   Covers both template columns, saved order/content, duplicate/unsupported keys,
   fixed headings, disabled boundary actions and supported missing sections.
 - Build: `cd frontend && npm run build`. There is no separate JavaScript
-  typechecking command. Run the frontend suite with `npm run test:run`.
+  typechecking command. Full frontend suite: `npm run test:run` (**43 passed**).
+  Full backend suite: `cd backend && ../.venv/bin/python -m pytest -q`
+  (**64 passed**); the global `pytest` shim has no active installation.
 - Shared-browser checks at `http://localhost:5173/`:
   1. In My CVs, hide Interests, open Add section and restore it. Add an entry,
      hide/restore again and verify its content survives without duplicate
@@ -231,28 +256,6 @@ switch/new actions remain disabled while changes need saving.
   supplied a schema-shaped synthetic search result. CV parsing, mapping, saving
   and PDF rendering used the real local backend. Test routes/cache were removed,
   the sample CV was restored and the two newly created test CVs were deleted.
-  A real on-device software keyboard is not provided by desktop Playwright;
-  repeat the last-section/return check on a phone with its keyboard open.
-- Standalone Create: generate a sample CV, save with a unique test ID, edit a
-  field and observe successful interval/step-leave saves without automatic PDF
-  requests. Restore test values afterwards. The preview badge must increment
-  only after successful persistence, not on disclosure changes or failed saves.
-  Actual consecutive saves were **20,007 ms** apart; step-leave persistence and
-  manual preview passed. A one-shot HTTP 503 save fixture left the badge unchanged;
-  retry and restoring the sample field both persisted successfully.
-- W1: the local backend reports scraping disabled. Only health/search responses
-  were temporarily replaced in the browser with a synthetic Example Labs job;
-  CV generation, mapping and persistence used the real backend. Branch from the
-  sample CV: review opened at step 5 with **Adapt CV to new job**, persisted
-  content matched the source, and switching Content/Job & AI did not request
-  parsing or rewriting. W1 Create generated a fresh sample through the wizard.
-  Both W1 paths passed the same jump/focus, keyboard and three viewport checks.
-  My CVs and standalone Create also passed those viewport checks.
-- Explicit PDF render requests before/after closing Additional details and
-  Collapse all had identical payloads. Browser fixtures and all three temporary
-  test profiles were removed afterwards.
-- Final frontend validation: **41 tests in 7 files passed** and the production
-  build passed (existing Vite deprecation/chunk-size warnings only).
 
 ### My CVs document-list validation (issue #35)
 
