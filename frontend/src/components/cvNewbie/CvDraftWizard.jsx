@@ -44,6 +44,7 @@ export default function CvDraftWizard({
   onDraftGenerated,
   cvReview,
   selectedModel,
+  modelError,
   lmTimeout,
   onBeforeStepLeave,
   reviewContent,
@@ -63,7 +64,7 @@ export default function CvDraftWizard({
 
   const hasResumeTextChanges = Boolean(cvReview)
     && resumeText.trim() !== lastGeneratedResumeText;
-  const canGenerateDraft = Boolean(resumeText.trim()) && !isGeneratingDraft;
+  const canGenerateDraft = Boolean(resumeText.trim()) && Boolean(selectedModel) && !isGeneratingDraft;
   const canAutoFillDraft = Boolean(cvReview) && hasResumeTextChanges && canGenerateDraft;
   const reviewActionLabel = branchReviewMode
     ? "Adapt CV to new job"
@@ -124,7 +125,7 @@ export default function CvDraftWizard({
       return;
     }
     if (!selectedModel) {
-      setDraftError("Select a model to generate the CV draft.");
+      setDraftError("The AI model is unavailable. Check the backend configuration and reload.");
       return;
     }
 
@@ -188,7 +189,7 @@ export default function CvDraftWizard({
       isGeneratingDraft={isGeneratingDraft}
       reviewActionLabel={reviewActionLabel}
       reviewActionDisabled={reviewActionDisabled}
-      draftError={draftError}
+      draftError={draftError || modelError}
       hasDraft={Boolean(cvReview)}
       branchReviewMode={branchReviewMode}
       reviewContent={reviewContent}

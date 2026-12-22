@@ -12,7 +12,9 @@ LMSTUDIO_EMBEDDING_MODEL = os.getenv("LMSTUDIO_EMBEDDING_MODEL", "text-embedding
 
 
 def _get_client(timeout: float | None = None) -> httpx.Client:
-    return httpx.Client(base_url=LMSTUDIO_BASE_URL, timeout=timeout or LMSTUDIO_TIMEOUT)
+    api_key = os.getenv("LMSTUDIO_API_KEY")
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else None
+    return httpx.Client(base_url=LMSTUDIO_BASE_URL, timeout=timeout or LMSTUDIO_TIMEOUT, headers=headers)
 
 
 def _to_langchain_messages(messages: list[dict[str, str]]) -> list[SystemMessage | HumanMessage | AIMessage]:

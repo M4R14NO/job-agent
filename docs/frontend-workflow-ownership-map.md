@@ -33,7 +33,7 @@ Required invariants:
 
 ## Search and rerank domain
 - `frontend/src/hooks/useSearchWorkflowController.js`
-  - Owns search input state, model selection, timeout, search lifecycle, rerank, and cache.
+  - Owns search input state, loading the backend-configured AI model, timeout, search lifecycle, rerank, and cache.
 - `frontend/src/workflow/search/searchMappers.js`
   - Owns merge utilities and transient LinkedIn enrichment failure handling.
 

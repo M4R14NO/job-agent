@@ -83,7 +83,10 @@ export async function fetchModels() {
   const response = await apiFetch("/models");
   await assertOk(response, "Models request failed");
   const data = await response.json();
-  return Array.isArray(data.models) ? data.models : [];
+  if (typeof data.default_model !== "string" || !data.default_model) {
+    throw new Error("The server did not provide a default AI model.");
+  }
+  return data.default_model;
 }
 
 export async function generateCoverLetter(payload) {

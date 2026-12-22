@@ -183,11 +183,14 @@ The backend expects an OpenAI-compatible LMStudio server.
 Environment variables (optional):
 
 - `LMSTUDIO_BASE_URL` (default: `http://localhost:1234`)
+- `LMSTUDIO_API_KEY` (optional bearer token for model listing, embeddings, and chat)
+- `LMSTUDIO_DEFAULT_MODEL` (chat model ID; required when the provider lists multiple models)
 - `LMSTUDIO_TIMEOUT` (default: `30` seconds)
 - `LMSTUDIO_EMBEDDING_MODEL` (default: `text-embedding-3-small`)
 - `ENABLE_SCRAPING` (default: `0`). Set to `1`/`true` only in non-production environments to enable `/search` and `/search/linkedin/enrich`. When disabled, both endpoints return HTTP `503` with code `SCRAPING_DISABLED`.
 
-The frontend fetches available models from `GET /models` and lets you select a chat model for reranking and cover letter generation.
+The frontend loads the backend's default chat model from `GET /models`. If exactly one model is available, it is used when no default is configured.
+For Infercom, set `LMSTUDIO_BASE_URL=https://api.infercom.ai` (without `/v1`), `LMSTUDIO_DEFAULT_MODEL=gemma-4-31B-it`, and the API key in the git-ignored `backend/.env.local`. Restart the backend after changes; opening the app requests the provider's model list.
 
 ## Search Contract
 

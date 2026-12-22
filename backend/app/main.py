@@ -345,7 +345,16 @@ def get_models() -> ModelsResponse:
     models, error = safe_request(list_models)
     if error:
         raise _lmstudio_error_response(error)
-    return ModelsResponse(models=models or [])
+    models = models or []
+    default_model = os.getenv("LMSTUDIO_DEFAULT_MODEL", "").strip()
+    if not default_model and len(models) == 1:
+        default_model = models[0]
+    if not default_model or default_model not in models:
+        raise HTTPException(
+            status_code=503,
+            detail="Set LMSTUDIO_DEFAULT_MODEL to an available chat model in the backend configuration.",
+        )
+    return ModelsResponse(models=models, default_model=default_model)
 
 
 @app.post("/search", response_model=SearchResponse)

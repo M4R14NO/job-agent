@@ -120,6 +120,7 @@ class LinkedInEnrichResponse(BaseModel):
 
 class ModelsResponse(BaseModel):
     models: list[str]
+    default_model: str
 
 
 class CoverLetterRequest(BaseModel):

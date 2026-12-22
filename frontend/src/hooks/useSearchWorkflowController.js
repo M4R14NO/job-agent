@@ -36,7 +36,6 @@ export default function useSearchWorkflowController(options = {}) {
   const [weightEmbedding, setWeightEmbedding] = useState(0.8);
   const [weightKeyword, setWeightKeyword] = useState(0.2);
   const [selectedRerankProfileId, setSelectedRerankProfileId] = useState("");
-  const [models, setModels] = useState([]);
   const [modelError, setModelError] = useState("");
   const [selectedModel, setSelectedModel] = useState("");
   const [lmTimeout, setLmTimeout] = useState(120);
@@ -399,18 +398,14 @@ export default function useSearchWorkflowController(options = {}) {
   useEffect(() => {
     let isMounted = true;
     fetchModels()
-      .then((available) => {
+      .then((defaultModel) => {
         if (!isMounted) return;
-        const list = Array.isArray(available) ? available : [];
-        setModels(list);
+        setSelectedModel(defaultModel);
         setModelError("");
-        setSelectedModel((prev) => {
-          if (prev && list.includes(prev)) return prev;
-          return list[0] || "";
-        });
       })
       .catch((err) => {
         if (!isMounted) return;
+        setSelectedModel("");
         setModelError(err instanceof Error ? err.message : "Failed to load models");
       });
     return () => {
@@ -437,7 +432,6 @@ export default function useSearchWorkflowController(options = {}) {
       if (typeof parsed.resultsWanted === "number") setResultsWanted(parsed.resultsWanted);
       if (typeof parsed.hoursOld === "number") setHoursOld(parsed.hoursOld);
       if (typeof parsed.isRemote === "boolean") setIsRemote(parsed.isRemote);
-      if (typeof parsed.selectedModel === "string") setSelectedModel?.(parsed.selectedModel);
       if (typeof parsed.lmTimeout === "number") setLmTimeout?.(parsed.lmTimeout);
       if (typeof parsed.enableRerank === "boolean") setEnableRerank(parsed.enableRerank);
       if (typeof parsed.rerankTopN === "number" || parsed.rerankTopN === null) {
@@ -454,10 +448,8 @@ export default function useSearchWorkflowController(options = {}) {
   }, [setResumeText, setWishes]);
 
   return useMemo(() => ({
-    models,
     modelError,
     selectedModel,
-    setSelectedModel,
     lmTimeout,
     setLmTimeout,
     response,
@@ -498,7 +490,6 @@ export default function useSearchWorkflowController(options = {}) {
     handleLoadCache,
     handleClearCache
   }), [
-    models,
     modelError,
     selectedModel,
     lmTimeout,

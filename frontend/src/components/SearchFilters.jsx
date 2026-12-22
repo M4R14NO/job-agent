@@ -17,9 +17,6 @@ export default function SearchFilters({
   isRemote, onIsRemoteChange,
   resumeText, onResumeTextChange,
   wishes, onWishesChange,
-  models,
-  selectedModel,
-  onSelectedModelChange,
   lmTimeout,
   lmTimeoutMinutes,
   onLmTimeoutChange,
@@ -311,22 +308,6 @@ SKILLS
                   </div>
 
                   <div>
-                    <label htmlFor="model" className="label">AI model</label>
-                    <select
-                      id="model"
-                      value={selectedModel}
-                      onChange={(e) => onSelectedModelChange(e.target.value)}
-                      disabled={!models.length}
-                    >
-                      {!models.length && <option value="">No models available</option>}
-                      {models.map((model) => (
-                        <option key={model} value={model}>{model}</option>
-                      ))}
-                    </select>
-                    {modelError && <p className="error">{modelError}</p>}
-                  </div>
-
-                  <div>
                     <label htmlFor="lmTimeout" className="label">AI timeout (minutes)</label>
                     <input
                       id="lmTimeout"
@@ -340,6 +321,7 @@ SKILLS
                     <p className="helper">Default 2 minutes for most local models.</p>
                   </div>
                 </div>
+                {modelError && <p className="error">{modelError}</p>}
               </details>
 
               <div className="profile-block">

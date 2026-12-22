@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { buildParseCvCanonicalPayload } from "./CvDraftWizard";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import CreateCvView from "../CreateCvView";
+import JobSearchCreateCvWorkflowView from "../workflows/JobSearchCreateCvWorkflowView";
+import CvDraftWizard, { buildParseCvCanonicalPayload } from "./CvDraftWizard";
 
 describe("buildParseCvCanonicalPayload", () => {
   it("keeps job context optional when fields are empty", () => {
@@ -43,5 +47,69 @@ describe("buildParseCvCanonicalPayload", () => {
     expect(payload.company).toBe("Acme GmbH");
     expect(payload.job_description).toContain("Build APIs");
     expect(payload.job_url).toBe("https://jobs.example.com/123");
+  });
+});
+
+describe("CV wizard model availability", () => {
+  it.each([false, true])("shows a model error in review (branch mode: %s)", (branchReviewMode) => {
+    const markup = renderToStaticMarkup(createElement(CvDraftWizard, {
+      initialStep: "review",
+      resumeText: "Example CV",
+      selectedModel: "",
+      modelError: "AI model unavailable",
+      branchReviewMode,
+    }));
+
+    expect(markup).toContain("AI model unavailable");
+    expect(markup).not.toContain("Select a model to generate the CV draft");
+    expect(markup).not.toContain("<select");
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>.*(?:Let AI write CV|Adapt CV to new job)/);
+  });
+
+  it.each([false, true])("enables the AI action with a configured model (branch mode: %s)", (branchReviewMode) => {
+    const markup = renderToStaticMarkup(createElement(CvDraftWizard, {
+      initialStep: "review",
+      resumeText: "Example CV",
+      selectedModel: "gemma-4-31B-it",
+      branchReviewMode,
+    }));
+
+    const action = markup.match(/<button[^>]*class="primary cv-step-next"[^>]*>/);
+    expect(action).not.toBeNull();
+    expect(action[0]).not.toContain("disabled");
+  });
+
+  it("renders the standalone create flow without a model selector", () => {
+    const markup = renderToStaticMarkup(createElement(CreateCvView, {
+      viewModel: {
+        isNewbieCreateMode: true,
+        resumeText: "Example CV",
+        applicationContext: {},
+        selectedModel: "gemma-4-31B-it",
+        resolveTemplateThemeColor: () => "#000000",
+      },
+    }));
+
+    expect(markup).toContain("Choose a CV template");
+    expect(markup).not.toContain('id="model"');
+  });
+
+  it.each([false, true])("renders the W1 wizard (branch review: %s)", (branchReviewMode) => {
+    const markup = renderToStaticMarkup(createElement(JobSearchCreateCvWorkflowView, {
+      viewModel: {
+        selectedJob: { title: "Engineer", company: "Example" },
+        showActionsPanel: true,
+        showJobCvEntryPanel: true,
+        isJobCvCreateStep: !branchReviewMode,
+        isJobCvBranchReviewStep: branchReviewMode,
+        resumeText: "Example CV",
+        applicationContext: {},
+        selectedModel: "gemma-4-31B-it",
+        resolveTemplateThemeColor: () => "#000000",
+      },
+    }));
+
+    expect(markup).toContain(branchReviewMode ? "Adapt CV to new job" : "Choose a CV template");
+    expect(markup).not.toContain('id="model"');
   });
 });

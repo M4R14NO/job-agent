@@ -178,10 +178,8 @@ export default function App() {
   });
 
   const {
-    models,
     modelError,
     selectedModel,
-    setSelectedModel,
     lmTimeout,
     setLmTimeout,
     response,
@@ -1046,6 +1044,7 @@ export default function App() {
     pdfError: pdfError && pdfError.profileId === cvReview?.canonical?.profile_id ? pdfError.message : "",
     handleReviewResizeStart,
     selectedModel,
+    modelError,
     lmTimeout,
     handleCvDraftStateChange,
     setCvPreviewPayload,
@@ -1100,6 +1099,7 @@ export default function App() {
     pdfError: pdfError && pdfError.profileId === cvReview?.canonical?.profile_id ? pdfError.message : "",
     onCreateReviewResizeStart: handleCreateReviewResizeStart,
     selectedModel,
+    modelError,
     lmTimeout,
     onCvDraftStateChange: handleCvDraftStateChange,
     onPreviewPayloadChange: setCvPreviewPayload,
@@ -1271,9 +1271,6 @@ export default function App() {
                 isRemote={isRemote} onIsRemoteChange={setIsRemote}
                 resumeText={resumeText} onResumeTextChange={setResumeText}
                 wishes={wishes} onWishesChange={setWishes}
-                models={models}
-                selectedModel={selectedModel}
-                onSelectedModelChange={setSelectedModel}
                 lmTimeout={lmTimeout}
                 lmTimeoutMinutes={lmTimeoutMinutes}
                 onLmTimeoutChange={setLmTimeout}

@@ -76,6 +76,7 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
     pdfError,
     handleReviewResizeStart,
     selectedModel,
+    modelError,
     lmTimeout,
     handleCvDraftStateChange,
     setCvPreviewPayload,
@@ -195,6 +196,7 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                       onDraftGenerated={isJobCvBranchReviewStep ? handleBranchDraftGenerated : handleNewbieDraftGenerated}
                       cvReview={cvReview}
                       selectedModel={selectedModel}
+                      modelError={modelError}
                       lmTimeout={lmTimeout}
                       onBeforeStepLeave={onBeforeStepLeave}
                       branchReviewMode={isJobCvBranchReviewStep}

@@ -38,6 +38,7 @@ export default function CreateCvView({ viewModel }) {
     pdfError,
     onCreateReviewResizeStart,
     selectedModel,
+    modelError,
     lmTimeout,
     onCvDraftStateChange,
     onPreviewPayloadChange,
@@ -88,6 +89,7 @@ export default function CreateCvView({ viewModel }) {
             onDraftGenerated={onNewbieDraftGenerated}
             cvReview={cvReview}
             selectedModel={selectedModel}
+            modelError={modelError}
             lmTimeout={lmTimeout}
             onBeforeStepLeave={onBeforeStepLeave}
             reviewContent={(
