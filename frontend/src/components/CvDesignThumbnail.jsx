@@ -13,19 +13,18 @@ export default function CvDesignThumbnail({ profile }) {
 
   useEffect(() => {
     if (!loaded || failed) return;
-    const context = canvas.current.getContext("2d", { willReadFrequently: true });
-    if (!context) {
-      setFailed(true);
-      return;
-    }
     try {
+      const context = canvas.current.getContext("2d", { willReadFrequently: true });
+      if (!context) throw new Error("Canvas rendering is unavailable");
       context.drawImage(image.current, 0, 0, 144, 204);
       const pixels = context.getImageData(0, 0, 144, 204);
       const rgb = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
       for (let i = 0; i < pixels.data.length; i += 4) {
-        const [r, g, b] = pixels.data.subarray(i, i + 3);
+        const red = pixels.data[i];
+        const green = pixels.data[i + 1];
+        const blue = pixels.data[i + 2];
         // The bundled samples use teal accents; preserve neutral text and paper.
-        if (Math.min(g, b) - r > 20) {
+        if (Math.min(green, blue) - red > 20) {
           pixels.data[i] = rgb[0];
           pixels.data[i + 1] = rgb[1];
           pixels.data[i + 2] = rgb[2];

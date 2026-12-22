@@ -64,6 +64,23 @@ Measured results:
 Same-ID color/template updates, status/search/sort identity, unknown-template and
 image-error placeholders, opening after error and screenshot inspection passed.
 The error placeholder retained alpha's 183.59375 px row height at 390 px.
+Filtering and sorting caused zero backend resource requests. Desktop document
+width was also checked at 1024 px with no horizontal overflow.
+
+## Standards review
+
+The requested Standards-only review covered all session commits against
+`2454ed9f1c659157036541d5dc8e7c9f3d36c0d1`, using the frontend and information
+architecture instructions. The second review axis was replaced by the browser
+checks above as requested.
+
+The review moved Canvas context acquisition into the display-error boundary,
+so a blocked/throwing context cannot bypass the placeholder and error logging.
+A shared-browser injected `SecurityError` confirmed the placeholder appears and
+Open CV remains enabled; the original browser method was restored immediately.
+Pixel scanning also avoids creating a temporary typed-array view for every pixel.
+The focused neighboring list/controller/workspace tests (29) and build passed
+after these corrections. No unresolved Standards findings remain.
 
 An initial attempt using shared-browser request routing stalled template requests
 and could not reliably remove its routes. That attempt is not counted as a pass;
