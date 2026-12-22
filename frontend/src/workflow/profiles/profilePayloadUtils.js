@@ -271,3 +271,19 @@ export const buildCreateNewEntryPayload = ({
     raw_resume_text: resumeText || ""
   }
 });
+
+export const applyTemplateDesign = (payload, templateId, context, color) => {
+  if (!payload) return payload;
+  const hex = color?.replace("#", "");
+  return {
+    ...payload,
+    ...(hex && templateId === "awesomecv" ? { awesome_color_hex: hex } : {}),
+    ...(hex && templateId === "hipstercv" ? { accent_color_hex: hex } : {}),
+    show_profile_image: context?.show_profile_image !== false,
+    ...(templateId === "hipstercv" ? {
+      header_text_align: context?.header_text_align || "right",
+      header_title_size: context?.header_title_size || "Huge",
+      header_subtitle_size: context?.header_subtitle_size || "Large"
+    } : {})
+  };
+};

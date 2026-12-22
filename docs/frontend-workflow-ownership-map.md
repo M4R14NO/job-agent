@@ -124,8 +124,11 @@ freshness compares the current render request with the successfully rendered req
 The numeric preview badge counts successful saves only. Rendering or download errors
 appear in the shared workspace; AI generation/adaptation remains an explicit action.
 
-Manage profiles opens **My CVs**. `CvProfileList.jsx` owns responsive browsing, search,
-sorting and selection for both management and W1 branching. `CvEntry.jsx` owns the
+The **My CVs** rail entry opens the library. `CvProfileList.jsx` owns responsive browsing, search,
+status filtering, sorting and ID-bound row actions for management, and selection
+for W1 branching. `useCvProfilesController.js` owns persisted-document duplication
+and PDF download (fresh deterministic mapping plus the shared template-design
+payload helper). `CvEntry.jsx` owns the
 bulk actions and optional job details and tailoring. A listed or preselected ID alone
 does not open the workspace. `CreateCvView.jsx` reuses the guided review workspace
 after a CV loads; switching keeps the editor mounted until the change is confirmed.
@@ -138,6 +141,45 @@ document header; job context and tailoring live in the left Job & AI tab.
 Profile switches still use the
 existing save/discard confirmation. W1 navigation uses the state-machine actions;
 switch/new actions remain disabled while changes need saving.
+
+### My CVs document-list validation (issue #35)
+
+- Focused regression:
+  `cd frontend && npm run test:run -- src/components/CvProfileList.test.jsx src/hooks/useCvProfilesController.test.jsx src/components/CvReviewWorkspace.test.jsx`.
+  Covers document ordering/metadata, row action IDs, retryable load failures
+  versus empty/loading states, non-overwriting copies and failed-copy reporting.
+- Full frontend regression: `cd frontend && npm run test:run`.
+- Production build: `cd frontend && npm run build`; there is no separate
+  typechecking script in this JSX project.
+- Shared-browser Playwright checks used synthetic CV/API data, with writes
+  intercepted in browser memory, and a minimal valid PDF. Existing saved CVs
+  were not modified. The search-result cache was backed up and restored.
+- At **360 x 800** and **390 x 844 CSS pixels**, search for a CV/company,
+  select Base CV or applied, change sort order and open that row's menu.
+  The menu summary measures **44 x 44 px**; menu buttons measure
+  **126 x 47.5 px** and **141 x 47.5 px**, respectively. Document widths
+  remain **360** and **390 px**. Screenshots were inspected for the mobile
+  two-column inline menu and compact document block.
+- Search by company, sort by name and filter applied, scroll the list to
+  **200 px**, open a document and return: search, status, sort and the
+  **200 px** position are unchanged.
+- Duplicate a filtered document, edit/save its copy and compare source content:
+  source first name remains Alex, copy changes independently. PDF action reads
+  the selected copy's ID, maps deterministically, retains its template, color
+  and photo setting, and creates the PDF blob download link.
+- Tailor to job opens the selected document's Job & AI tab without running AI.
+  Unsaved edits disable New CV and Duplicate; switching opens the existing
+  save/discard dialog. Cancel preserves edits, explicit discard switches, and
+  a cancelable browser-leave event is prevented.
+- Load error exposes Retry loading CVs; retry restores rows. No matches offers
+  clearing search/filters; an empty library instead invites creation/import.
+- New CV starts standalone at step 1 and reaches CV text at step 3. W1 Create
+  uses the same steps; W1 Branch-Review starts at step 5, exposes exactly
+  `Adapt CV to new job`, and makes zero parse requests on entry.
+- Browser bridge native-click/download-event waits timed out; action checks
+  used Playwright locators with DOM-dispatched clicks and inspected the
+  generated download anchor. Touch-target geometry was measured, not a physical
+  touchscreen gesture or an OS-level downloaded file.
 
 ### Compact wizard review validation (issue #33)
 

@@ -80,6 +80,11 @@ export default function CvEntry({
   onUpdateProfileCvText,
   onRemapProfileCvText,
   onDeleteProfiles,
+  onDuplicateProfile,
+  onDownloadProfilePdf,
+  onRetryProfiles,
+  onStartNewCv,
+  libraryRequest,
   onExportProfiles,
   onImportProfiles,
   onCreateNewEntry,
@@ -127,6 +132,7 @@ export default function CvEntry({
   const [newEntryProfileName, setNewEntryProfileName] = useState("");
   const [newEntryError, setNewEntryError] = useState("");
   const [profileBrowserOpen, setProfileBrowserOpen] = useState(isJobMode);
+  const [tailorProfileId, setTailorProfileId] = useState("");
   const [applicationContextOpen, setApplicationContextOpen] = useState(!applicationContextDefaultCollapsed);
   const [entryCollapsed, setEntryCollapsed] = useState(defaultCollapsed);
   const [selectedProfileIds, setSelectedProfileIds] = useState(new Set());
@@ -149,6 +155,10 @@ export default function CvEntry({
       setSelectedProfileIds(new Set());
     }
   }, [activeProfileId, isJobMode]);
+
+  useEffect(() => {
+    if (!isJobMode && libraryRequest) setProfileBrowserOpen(true);
+  }, [libraryRequest, isJobMode]);
 
   const profilesWithDraft = useMemo(() => {
     if (!isDraftProfileActive || !draftProfileId) return cvProfiles;
@@ -643,7 +653,7 @@ export default function CvEntry({
             </Button>
           )}
           <Button size="sm" colorPalette="blue" disabled={busy || saveState?.hasChanges}
-            onClick={() => openNewEntryDialog()}>
+            onClick={() => onStartNewCv ? onStartNewCv() : openNewEntryDialog()}>
             <Plus size={16} /> New CV
           </Button>
         </div>
@@ -680,20 +690,33 @@ export default function CvEntry({
 
       <div className="cv-entry-panel">
         {saveState?.hasChanges && (!renderWorkspace || profileBrowserOpen || applicationContextOpen) && <p className="helper">Save your changes before creating a new CV or tailoring a copy.</p>}
-        {(profileBrowserOpen || (!isJobMode && !activeProfileId)) && !profilesError && (
+        {(!isJobMode || profileBrowserOpen) && (
+          <div hidden={!isJobMode && Boolean(activeProfileId) && !profileBrowserOpen}>
           <CvProfileList
             profiles={profilesWithDraft}
             loading={profilesLoading}
+            error={profilesError}
+            onRetry={onRetryProfiles}
             activeId={isJobMode ? selectedProfileId : activeProfileId}
             onOpen={(profile) => {
+              setTailorProfileId("");
               if (!isJobMode && activeProfileId === profile.profile_id) setProfileBrowserOpen(false);
               else onProfileRowSelect(profile);
             }}
+            onDownload={!isJobMode ? onDownloadProfilePdf : undefined}
+            onDuplicate={!isJobMode ? onDuplicateProfile : undefined}
+            copyDisabled={saveState?.hasChanges}
+            onTailor={!isJobMode ? (profile) => {
+              setTailorProfileId(profile.profile_id);
+              if (activeProfileId === profile.profile_id) setProfileBrowserOpen(false);
+              else onProfileRowSelect(profile);
+            } : undefined}
             disabled={busy}
             selectedIds={selectedProfileIds}
             setSelectedIds={setSelectedProfileIds}
             actions={renderProfileActionsDropdown()}
           />
+          </div>
         )}
         {isLoadingProfile && <p role="status">Opening CV...</p>}
         {(isJobMode || activeProfileId) && !renderWorkspace && (
@@ -928,12 +951,12 @@ export default function CvEntry({
 
       {activeProfileId && renderWorkspace && <div hidden={profileBrowserOpen}>
         {renderWorkspace({
+          initialEditorTab: tailorProfileId === activeProfileId ? "job-ai" : "content",
           onBack: () => setProfileBrowserOpen(true),
-          onNew: () => openNewEntryDialog()
+          onNew: () => onStartNewCv ? onStartNewCv() : openNewEntryDialog()
         })}
       </div>}
-      {profilesError && <p className="error">{profilesError}</p>}
-      {cvEntryError && <p className="error">{cvEntryError}</p>}
+      {cvEntryError && <p className="error" role="alert">{cvEntryError}</p>}
       {importError ? <p className="error">{importError}</p> : null}
 
       {deleteDialogOpen ? (

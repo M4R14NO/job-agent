@@ -10,11 +10,11 @@ applyTo:
 ## Primary Entry Points
 1) Find a job
 2) Create CV
-3) Manage profiles
+3) My CVs
 
 Notes:
 - Cover-letter generation is a job-detail action (switchable from CV action), not a top-level rail entry.
-- Manage profiles corresponds to advanced/power-user profile management.
+- My CVs opens the document library; editing happens in the shared workspace.
 
 ## Newbie vs Power User Intent
 - Newbie: guided step flow, minimal choices per screen, explicit navigation.
@@ -53,18 +53,25 @@ Notes:
   - Also triggers on step leave.
   - Badge increments after successful autosave only.
 
-## Manage Profiles (Power User Entry)
+## My CVs (Document Library)
 Purpose: maintain saved CVs outside the guided newbie-only path.
 
 Code ownership reference:
 - `docs/frontend-workflow-ownership-map.md` is the canonical module ownership map.
 
 Core actions:
-- Browse/search/select profile rows.
-- Create new profile entry.
+- Browse/search by CV name or company, sort by last edit and filter by application status.
+- Open the shared editor, download PDF, duplicate or open Job & AI for the selected document.
+- New CV opens the shared guided creation flow.
 - Update profile CV text and application context.
 - Branch/tailor for a specific job context.
 - Bulk operations: delete, import, export.
+
+The library stays mounted while its managed editor is open, preserving search,
+status filter, sort and list scroll position. Copies use a new, unused ID and
+never overwrite the original. Unsaved managed edits survive library navigation;
+switching documents requires the existing save/discard confirmation. Navigation
+that unmounts an active unsaved editor is disabled; browser leave is guarded.
 
 ## UI Guidance Rules
 - Keep step state obvious with clear active-step emphasis.

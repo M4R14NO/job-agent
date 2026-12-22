@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Badge, Button, Input } from "@chakra-ui/react";
-import { ChevronRight, FileText, Search } from "lucide-react";
+import { ChevronRight, FileText, MoreHorizontal, Search } from "lucide-react";
+import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 import "./profile-list.css";
 
 const formatDateTime = (value) => {
@@ -60,19 +61,23 @@ const profileMatchesQuery = (profile, query) => {
 
 
 export default function CvProfileList({
-  profiles, loading, activeId, onOpen, selectedIds, setSelectedIds, disabled, actions
+  profiles, loading, error, onRetry, activeId, onOpen, selectedIds, setSelectedIds, disabled, actions,
+  onDownload, onDuplicate, onTailor, copyDisabled
 }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("updated");
+  const [status, setStatus] = useState("");
+  const statuses = [...new Set(profiles.map((profile) => profile.application_status || "base"))].sort();
   const visible = useMemo(() => profiles
-    .filter((profile) => profileMatchesQuery(profile, query))
+    .filter((profile) => profileMatchesQuery(profile, query)
+      && (!status || (profile.application_status || "base") === status))
     .sort((a, b) => {
       if (sort === "updated") {
         const time = (item) => Date.parse(item.updated_at || item.created_at) || 0;
         return time(b) - time(a);
       }
       return normalizeText(a[sort]).localeCompare(normalizeText(b[sort]), undefined, { numeric: true });
-    }), [profiles, query, sort]);
+    }), [profiles, query, sort, status]);
   const selectable = visible.filter((profile) => !profile.__isDraftEntry);
   const allSelected = selectable.length > 0 && selectable.every(({ profile_id }) => selectedIds.has(profile_id));
 
@@ -104,6 +109,10 @@ export default function CvProfileList({
           <option value="template_id">Template</option>
           <option value="revision">Revision</option>
         </select>
+        <select aria-label="Filter CVs by status" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="">All CVs</option>
+          {statuses.map((value) => <option key={value} value={value}>{value === "base" ? "Base CV" : value}</option>)}
+        </select>
         {actions}
       </div>
       {profiles.length > 0 && (
@@ -114,17 +123,22 @@ export default function CvProfileList({
             Select all ({selectable.length})
           </label>
           {selectedIds.size > 0 && (
-            <Button variant="ghost" size="xs" onClick={() => setSelectedIds(new Set())}>
+            <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
               Clear selection ({selectedIds.size})
             </Button>
           )}
         </div>
       )}
-      {loading ? <p role="status">Loading CVs...</p> : !visible.length ? (
+      {loading ? <p role="status">Loading CVs...</p> : error ? (
+        <div className="cv-library-empty" role="alert">
+          <p>Could not load CVs: {error}</p>
+          {onRetry && <Button size="sm" variant="outline" onClick={onRetry}>Retry loading CVs</Button>}
+        </div>
+      ) : !visible.length ? (
         <div className="cv-library-empty" role="status">
           <FileText size={26} aria-hidden="true" />
-          {profiles.length ? "No CVs match your search." : "No CVs yet. Create a CV or import a JSON file to get started."}
-          {profiles.length > 0 && <Button size="sm" variant="outline" onClick={() => setQuery("")}>Clear search</Button>}
+          {profiles.length ? "No CVs match your search or filters." : "No CVs yet. Create a CV or import a JSON file to get started."}
+          {profiles.length > 0 && <Button size="sm" variant="outline" onClick={() => { setQuery(""); setStatus(""); }}>Clear search and filters</Button>}
         </div>
       ) : (
         <ul>
@@ -132,9 +146,11 @@ export default function CvProfileList({
             const id = profile.profile_id;
             const job = [profile.job_title, profile.company].filter(Boolean).join(" · ");
             return (
-              <li key={id}>
-                <input type="checkbox" aria-label={`Select profile ${id}`} checked={selectedIds.has(id)}
-                  disabled={profile.__isDraftEntry} onChange={(event) => toggleSelection([profile], event.target.checked)} />
+              <li key={id} data-profile-id={id}>
+                <label className="cv-library-select">
+                  <input type="checkbox" aria-label={`Select profile ${id}`} checked={selectedIds.has(id)}
+                    disabled={profile.__isDraftEntry} onChange={(event) => toggleSelection([profile], event.target.checked)} />
+                </label>
                 <button type="button" aria-label={`Open CV ${id}`} aria-current={activeId === id || undefined}
                   onClick={() => onOpen(profile)} disabled={disabled}>
                   <span className="cv-library-name">
@@ -142,13 +158,34 @@ export default function CvProfileList({
                     {job && <span>{job}</span>}
                     {profile.parent_profile_id && <small>Based on {profile.parent_profile_id}</small>}
                   </span>
-                  {profile.application_status && <Badge>{profile.application_status}</Badge>}
+                  <Badge>{profile.application_status || "Base CV"}</Badge>
                   <span className="cv-library-meta">
+                    {CV_OUTPUT_LANGUAGES.find(({ value }) => value === (profile.audit?.output_language
+                      || profile.audit?.final_template_payload?.output_language || "english"))?.label || "Unknown language"}
+                    {" · "}
                     {profile.template_id === "hipstercv" ? "HipsterCV" : "AwesomeCV"}
-                    {" · "}{formatDateTime(profile.updated_at || profile.created_at)}
+                    {" · Updated "}{formatDateTime(profile.updated_at || profile.created_at)}
                   </span>
                   <ChevronRight size={17} aria-hidden="true" />
                 </button>
+                {(onDownload || onDuplicate || onTailor) && !profile.__isDraftEntry && (
+                  <details className="cv-library-row-menu" name="cv-library-row-actions">
+                    <summary aria-label={`Actions for ${id}`}><MoreHorizontal size={20} /></summary>
+                    <div className="cv-library-row-actions">
+                      {[
+                        ["Open editor", onOpen, disabled],
+                        ["Download PDF", onDownload, disabled],
+                        ["Duplicate", onDuplicate, disabled || copyDisabled],
+                        ["Tailor to job", onTailor, disabled]
+                      ].filter(([, action]) => action).map(([label, action, unavailable]) => (
+                        <button key={label} type="button" disabled={unavailable} onClick={(event) => {
+                          event.currentTarget.closest("details").open = false;
+                          action(profile);
+                        }}>{label}</button>
+                      ))}
+                    </div>
+                  </details>
+                )}
               </li>
             );
           })}

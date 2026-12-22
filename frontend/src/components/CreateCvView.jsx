@@ -52,6 +52,9 @@ export default function CreateCvView({ viewModel }) {
     onSelectedProfileIdChange,
     onProfileRowSelect,
     onDeleteProfiles,
+    onDuplicateProfile,
+    onDownloadProfilePdf,
+    onRetryProfiles,
     onExportProfiles,
     onImportProfiles,
     onUpdateProfileCvText,
@@ -70,7 +73,8 @@ export default function CreateCvView({ viewModel }) {
     isDraftProfileActive,
     onBeforeStepLeave,
     onBackToLibrary,
-    onStartNewCv
+    onStartNewCv,
+    libraryRequest
   } = viewModel;
   const workspace = (navigation = {}) => (
     <CvReviewWorkspace
@@ -85,7 +89,7 @@ export default function CreateCvView({ viewModel }) {
       profiles={cvProfiles}
       onSwitch={onProfileRowSelect}
       navigationBusy={isLoadingProfile || isCreatingProfileEntry || isProfileBulkActionBusy || saveState?.status === "saving"}
-      onBack={onBackToLibrary}
+      onBack={isNewbieCreateMode && saveState?.hasChanges ? undefined : onBackToLibrary}
       onNew={onStartNewCv}
       {...navigation}
       pdfUrl={pdfPreviewUrl}
@@ -206,6 +210,11 @@ export default function CreateCvView({ viewModel }) {
               onSelectedProfileIdChange={onSelectedProfileIdChange}
               onProfileRowSelect={onProfileRowSelect}
               onDeleteProfiles={onDeleteProfiles}
+              onDuplicateProfile={onDuplicateProfile}
+              onDownloadProfilePdf={onDownloadProfilePdf}
+              onRetryProfiles={onRetryProfiles}
+              onStartNewCv={onStartNewCv}
+              libraryRequest={libraryRequest}
               onExportProfiles={onExportProfiles}
               onImportProfiles={onImportProfiles}
               onUpdateProfileCvText={onUpdateProfileCvText}
