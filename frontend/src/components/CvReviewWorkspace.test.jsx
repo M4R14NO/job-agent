@@ -4,6 +4,7 @@ import { ChakraProvider } from "@chakra-ui/react";
 import { system } from "../theme";
 import App from "../App";
 import CvReviewWorkspace from "./CvReviewWorkspace";
+import CreateCvView from "./CreateCvView";
 import JobSearchCreateCvWorkflowView from "./workflows/JobSearchCreateCvWorkflowView";
 import CvDraftWizard from "./cvNewbie/CvDraftWizard";
 
@@ -11,6 +12,47 @@ const render = (element) => renderToStaticMarkup(<ChakraProvider value={system}>
 const workspace = (props) => render(<CvReviewWorkspace profileId="example-cv" onSave={() => {}} {...props} />);
 
 describe("shared review workspace", () => {
+  const profile = { profile_id: "saved-cv", data: {}, revision: 2 };
+  const manage = (props) => render(<CreateCvView viewModel={{
+    cvProfiles: [profile],
+    selectedProfileId: profile.profile_id,
+    applicationContext: {},
+    resumeText: "",
+    resolveTemplateThemeColor: () => "#000000",
+    ...props
+  }} />);
+
+  it("shows the library, not an empty editor, before a listed CV has been opened", () => {
+    const markup = manage();
+    expect(markup).toContain('aria-label="Search CVs"');
+    expect(markup).toContain('aria-label="Open CV saved-cv"');
+    expect(markup).toContain("New CV");
+    expect(markup).not.toContain('aria-label="CV workspace"');
+    expect(markup).not.toContain("Rendered CV");
+  });
+
+  it("opens saved CVs without source text or tailoring in the shared workspace", () => {
+    const markup = manage({
+      cvReview: { canonical: profile, templateId: "awesomecv" },
+      saveState: { status: "saved", canSave: false }
+    });
+
+    expect(markup).toContain('aria-label="CV workspace"');
+    expect(markup).toContain("Switch CV");
+    expect(markup).toContain("All changes saved");
+    expect(markup).toContain("Download PDF");
+    expect(markup).not.toContain('id="ctxJobDescription"');
+  });
+
+  it("offers local zoom and fit controls only when there is a PDF", () => {
+    const cvReview = { canonical: profile, templateId: "awesomecv" };
+    expect(manage({ cvReview })).not.toContain('aria-label="Zoom in"');
+    const preview = manage({ cvReview, pdfPreviewUrl: "blob:preview" });
+    expect(preview).toContain('aria-label="Zoom in"');
+    expect(preview).toContain('aria-label="Zoom out"');
+    expect(preview).toContain('aria-label="Fit to width"');
+  });
+
   it("renders app startup with no active CV or PDF error", () => {
     expect(render(<App />)).toContain("Checking authentication status");
   });

@@ -48,17 +48,20 @@ Required invariants:
   - Chakra system with shared typography, button shape, and semantic `workspace.*` color tokens.
   - Use these tokens rather than introducing a second UI library or separate palettes.
 - `frontend/src/components/CvReviewWorkspace.jsx`
-  - Shared review shell for standalone Create CV and W1 create/branch-review.
+  - Shared review shell for standalone Create CV, W1 create/branch-review and Manage profiles.
   - Owns the document header, save/preview status, explicit preview and download actions, and narrow-screen Edit/PDF view switch.
   - Keeps both panes mounted when switching mobile views so edits are not lost.
   - The shared wizard also keeps review mounted while other steps are visible, preventing stale remounts during step-leave autosaves.
   - The wizard keeps the selected step visible when its horizontal stepper resizes.
 - `frontend/src/components/review-workspace.css`
   - Scoped workspace layout and styling; the desktop editor scrolls independently of the PDF.
+- `frontend/src/components/PdfPreview.jsx`
+  - Renders all pages with local PDF.js assets instead of relying on a browser PDF plugin. Each preview URL owns a separate render task, destroyed on replacement.
+  - Zoom is relative to the available page width (100% fits). Resizing or zooming redraws the loaded PDF at display density without a new backend request.
 - `frontend/src/components/CvReview.jsx`
   - In workspace mode, supports focused section editing and an all-sections view for ordering.
   - Discards outdated mapping responses so late previews cannot overwrite newer edits.
-  - Existing profile-management and read-only review modes retain their advanced layout.
+  - Read-only review retains its advanced layout.
 
 Save status and PDF freshness are separate: an unsaved edit can already be visible in a
 manually refreshed preview, and a saved CV can still have an outdated PDF. Preview
@@ -66,9 +69,13 @@ freshness compares the current render request with the successfully rendered req
 The numeric preview badge counts successful saves only. Rendering or download errors
 appear in the shared workspace; AI generation/adaptation remains an explicit action.
 
-The five-step wizard and W1 transition contract are unchanged. Manage profiles remains
-the advanced entry point; its existing editor layout is an intentional first-pass
-exception to the guided workspace redesign.
+Manage profiles opens **My CVs**. `CvProfileList.jsx` owns responsive browsing, search,
+sorting and selection for both management and W1 branching. `CvEntry.jsx` owns the
+bulk actions and optional job details and tailoring. A listed or preselected ID alone
+does not open the workspace. `CreateCvView.jsx` reuses the guided review workspace
+after a CV loads; switching keeps the editor mounted until the change is confirmed.
+Managed CVs render once on opening, then use explicit preview updates and manual
+saves. The 20-second and step-leave autosaves remain specific to guided creation.
 
 ## Profile domain
 - `frontend/src/hooks/useCvProfilesController.js`

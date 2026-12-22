@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { saveCvProfile } from "../api/llm";
+import { buildSaveAndSwitchPayload } from "../workflow/profiles/profilePayloadUtils";
 
 export default function useCreateCvWorkflowController({
   isCreateWorkflowMode,
+  isManagingProfiles,
   isCvIdModalOpen,
   isSavingCvId,
   cvReview,
@@ -36,10 +38,11 @@ export default function useCreateCvWorkflowController({
   const autosaveCallbackRef = useRef(null);
   const autosaveInFlightRef = useRef(false);
   const lastAutosaveSnapshotRef = useRef("");
+  const [managedBaseline, setManagedBaseline] = useState(null);
   const latestAutosavePayloadRef = useRef(null);
   const [saveAttempt, setSaveAttempt] = useState({ profileId: "", status: "", error: "" });
 
-  const shouldAutoRenderPdfPreview = !isCreateWorkflowMode;
+  const shouldAutoRenderPdfPreview = !isCreateWorkflowMode && !isManagingProfiles;
 
   const clearPreviewTracking = useCallback(() => {
     if (pdfPreviewTimerRef.current) {
@@ -86,6 +89,20 @@ export default function useCreateCvWorkflowController({
       || cvDraftState.payload.revision
       || 0;
 
+    if (isManagingProfiles) {
+      const existing = cvReview?.canonical;
+      if (!existing?.profile_id || cvDraftState.sourceProfileId !== existing.profile_id) return null;
+      return buildSaveAndSwitchPayload({
+        existing: { ...existing, revision: currentRevision },
+        basePayload: { ...cvDraftState.payload, template_id: templateId },
+        currentProfileId: existing.profile_id,
+        applicationContext,
+        resumeText,
+        normalizeHexColorFn: normalizeHexColor,
+        mergeProfileImageIntoDataFn: mergeProfileImageIntoData
+      });
+    }
+
     return {
       ...cvDraftState.payload,
       profile_id: profileId,
@@ -113,6 +130,7 @@ export default function useCreateCvWorkflowController({
     cvDraftState,
     cvReview,
     cvTemplateId,
+    isManagingProfiles,
     loadedProfileSnapshot.revision,
     mergeProfileImageIntoData,
     normalizeHexColor,
@@ -128,14 +146,14 @@ export default function useCreateCvWorkflowController({
   latestAutosavePayloadRef.current = buildAutosavePayload();
 
   const autosaveProfile = useCallback(async () => {
-    if (!isCreateWorkflowMode || isCvIdModalOpen || isSavingCvId) return false;
-    if (!cvDraftState?.isDirty && !buildApplicationContextDiff().hasChanges) return false;
+    if ((!isCreateWorkflowMode && !isManagingProfiles) || isCvIdModalOpen || isSavingCvId) return false;
+    if (!isManagingProfiles && !cvDraftState?.isDirty && !buildApplicationContextDiff().hasChanges) return false;
 
     const payload = buildAutosavePayload();
     if (!payload || !payload.profile_id) return false;
 
     const snapshot = JSON.stringify(payload);
-    if (snapshot === lastAutosaveSnapshotRef.current) return false;
+    if (snapshot === (isManagingProfiles ? managedBaseline?.snapshot : lastAutosaveSnapshotRef.current)) return false;
     if (autosaveInFlightRef.current) return false;
 
     autosaveInFlightRef.current = true;
@@ -143,6 +161,9 @@ export default function useCreateCvWorkflowController({
     try {
       const saved = await saveCvProfile(payload.profile_id, payload);
       lastAutosaveSnapshotRef.current = JSON.stringify({ ...payload, revision: saved.revision });
+      if (isManagingProfiles) {
+        setManagedBaseline({ canonical: cvReview.canonical, snapshot: lastAutosaveSnapshotRef.current });
+      }
       upsertCvProfileInList(saved);
       if (latestAutosavePayloadRef.current?.profile_id !== payload.profile_id) return true;
 
@@ -172,9 +193,12 @@ export default function useCreateCvWorkflowController({
     buildAutosavePayload,
     contextSnapshotFromProfile,
     cvDraftState?.isDirty,
+    cvReview,
     isCreateWorkflowMode,
+    isManagingProfiles,
     isCvIdModalOpen,
     isSavingCvId,
+    managedBaseline,
     setCvDraftState,
     setLoadedProfileSnapshot,
     setPendingPreviewSaveCount,
@@ -260,15 +284,16 @@ export default function useCreateCvWorkflowController({
   ]);
 
   useEffect(() => {
-    if (!isCreateWorkflowMode) return;
+    if (shouldAutoRenderPdfPreview) return;
     if (!shouldAutoRenderCreatePreviewRef.current) return;
     if (!cvReview || !cvPreviewPayload) return;
     shouldAutoRenderCreatePreviewRef.current = false;
     handleUpdatePdfPreview();
-  }, [cvPreviewPayload, cvReview, handleUpdatePdfPreview, isCreateWorkflowMode]);
+  }, [cvPreviewPayload, cvReview, handleUpdatePdfPreview, shouldAutoRenderPdfPreview]);
 
   useEffect(() => {
     if (!cvDraftState?.payload) return;
+    if (isManagingProfiles) return;
     if (cvDraftState.isDirty || buildApplicationContextDiff().hasChanges) return;
 
     const snapshotPayload = buildAutosavePayload();
@@ -278,7 +303,7 @@ export default function useCreateCvWorkflowController({
     if (snapshot && snapshot !== lastAutosaveSnapshotRef.current) {
       lastAutosaveSnapshotRef.current = snapshot;
     }
-  }, [applicationContext, buildApplicationContextDiff, buildAutosavePayload, cvDraftState, resumeText]);
+  }, [applicationContext, buildApplicationContextDiff, buildAutosavePayload, cvDraftState, isManagingProfiles, resumeText]);
 
   autosaveCallbackRef.current = autosaveProfile;
 
@@ -320,9 +345,18 @@ export default function useCreateCvWorkflowController({
 
   const currentPayload = latestAutosavePayloadRef.current;
   const currentProfileId = cvReview?.canonical?.profile_id || "";
-  const hasChanges = Boolean(currentPayload)
-    && JSON.stringify(currentPayload) !== lastAutosaveSnapshotRef.current
-    && (Boolean(cvDraftState?.isDirty) || buildApplicationContextDiff().hasChanges);
+  const currentSnapshot = currentPayload && JSON.stringify(currentPayload);
+  const hasBaseline = managedBaseline?.canonical === cvReview?.canonical;
+  useEffect(() => {
+    // The editor normalizes older CVs. Compare edits to that first normalized version.
+    if (isManagingProfiles && currentSnapshot && !hasBaseline) {
+      setManagedBaseline({ canonical: cvReview.canonical, snapshot: currentSnapshot });
+    }
+  }, [isManagingProfiles, currentSnapshot, hasBaseline, cvReview]);
+  const hasChanges = Boolean(currentPayload) && (isManagingProfiles
+    ? hasBaseline && currentSnapshot !== managedBaseline.snapshot
+    : currentSnapshot !== lastAutosaveSnapshotRef.current
+      && (Boolean(cvDraftState?.isDirty) || buildApplicationContextDiff().hasChanges));
   const activeAttempt = saveAttempt.profileId === currentProfileId ? saveAttempt : null;
   const saveState = {
     status: activeAttempt?.status === "saving" ? "saving"

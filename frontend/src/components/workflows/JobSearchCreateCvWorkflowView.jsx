@@ -26,14 +26,12 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
     selectedProfileId,
     setSelectedProfileId,
     loadProfileIntoJobCvContext,
-    loadProfiles,
     handleDeleteProfiles,
     handleExportProfiles,
     handleImportProfiles,
     handleUpdateApplicationProfileData,
     handleRemapProfileCvText,
     handleCreateNewEntry,
-    handleBeginNewEntry,
     isCreatingProfileEntry,
     isLoadingProfile,
     isUpdatingProfileCvText,
@@ -279,14 +277,12 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                     selectedProfileId={selectedProfileId}
                     onSelectedProfileIdChange={setSelectedProfileId}
                     onProfileRowSelect={(profile) => loadProfileIntoJobCvContext(profile?.profile_id || "")}
-                    onRefreshProfiles={loadProfiles}
                     onDeleteProfiles={handleDeleteProfiles}
                     onExportProfiles={handleExportProfiles}
                     onImportProfiles={handleImportProfiles}
                     onUpdateProfileCvText={handleUpdateApplicationProfileData}
                     onRemapProfileCvText={handleRemapProfileCvText}
                     onCreateNewEntry={handleCreateNewEntry}
-                    onBeginNewEntry={handleBeginNewEntry}
                     isCreatingProfileEntry={isCreatingProfileEntry}
                     isLoadingProfile={isLoadingProfile}
                     isUpdatingProfileCvText={isUpdatingProfileCvText}
@@ -307,12 +303,9 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                     draftProfileId={draftProfileId}
                     isDraftProfileActive={isDraftProfileActive}
                     contextMode="job"
-                    hideCreateProfileButton={isJobCvBranchStep}
                     hideUpdateAction={isJobCvBranchStep}
                     hideTailorAction={isJobCvBranchStep || !showW1TailorAction || Boolean(cvReview)}
                     hideTailorProgress={Boolean(cvReview)}
-                    autoOpenProfileIdDialog={isJobCvCreateStep}
-                    profileTableCollapsedByDefault={isJobCvCreateStep}
                     applicationContextDefaultCollapsed={isJobCvBranchStep || Boolean(cvReview)}
                     collapsible={Boolean(cvReview)}
                     defaultCollapsed={Boolean(cvReview)}

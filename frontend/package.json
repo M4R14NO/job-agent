@@ -18,12 +18,14 @@
     "framer-motion": "^12.38.0",
     "lucide-react": "^1.16.0",
     "marked": "^14.0.0",
+    "pdfjs-dist": "^5.7.284",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.3",
     "vite": "^5.4.11",
+    "vite-plugin-static-copy": "^2.3.2",
     "vitest": "^4.1.8"
   }
 }

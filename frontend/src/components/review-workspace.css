@@ -162,13 +162,15 @@
 
 .cv-workspace .pdf-preview-card {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   height: 100%;
   gap: 16px;
 }
 
 .cv-workspace .pdf-preview-container,
-.cv-workspace .pdf-preview-iframe,
+.cv-workspace .pdf-preview-viewer,
+.cv-workspace .pdf-preview-pages,
 .cv-workspace .pdf-preview-placeholder {
   height: 100%;
   min-height: 0;
@@ -177,6 +179,33 @@
 .cv-workspace .pdf-preview-container {
   border: 1px solid var(--chakra-colors-workspace-border);
   border-radius: 8px;
+}
+
+.pdf-preview-viewer {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.pdf-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-bottom: 1px solid var(--chakra-colors-workspace-border);
+  background: var(--chakra-colors-workspace-canvas);
+}
+
+.pdf-zoom output {
+  text-align: center;
+  min-width: 5ch;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-preview-pages {
+  overflow-anchor: none;
 }
 
 .cv-workspace .pdf-preview-actions {

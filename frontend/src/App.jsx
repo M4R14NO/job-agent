@@ -235,6 +235,7 @@ export default function App() {
   const descriptionHtml = useJobDescription(selectedJob);
   const isFindView = activeView === "find";
   const isNewbieCreateMode = activeView === "create" && createMode === "newbie";
+  const isManagingProfiles = activeView === "create" && createMode === "advanced";
   const isW1CvWorkflow = Boolean(selectedJob) && activeJobAction === "cv";
   const isJobCvChoiceStep = isW1CvWorkflow && jobCvEntryStep === "choice";
   const isJobCvCreateStep = isW1CvWorkflow && jobCvEntryStep === "create";
@@ -512,6 +513,11 @@ export default function App() {
     preparePreviewForReview(templateId);
   };
 
+  useEffect(() => {
+    if (!pdfPreviewUrl) return;
+    return () => URL.revokeObjectURL(pdfPreviewUrl);
+  }, [pdfPreviewUrl]);
+
   const handleUpdatePdfPreview = async () => {
     if (!pdfRenderRequest || !cvReview) return;
     const requestVersion = ++pdfPreviewRequestVersionRef.current;
@@ -519,10 +525,7 @@ export default function App() {
     if (previewSourceId && previewSourceId !== activeProfileId) {
       return;
     }
-    if (pdfPreviewUrl) {
-      URL.revokeObjectURL(pdfPreviewUrl);
-      setPdfPreviewUrl(null);
-    }
+    setPdfPreviewUrl(null);
     setIsPdfGenerating(true);
     setPdfError(null);
     try {
@@ -579,6 +582,10 @@ export default function App() {
 
   const handleStartCvEditor = ({ canonical, templateId, initialProfileId }) => {
     pdfPreviewRequestVersionRef.current += 1;
+    setPendingPreviewSaveCount(0);
+    setIsPdfGenerating(false);
+    setPdfError(null);
+    requestOneTimeCreatePreviewRender();
     setCvReview({
       canonical,
       job: { title: "", company: "", description: "", job_url: "" },
@@ -726,6 +733,7 @@ export default function App() {
     syncAutosaveSnapshotFromCurrentPayload
   } = useCreateCvWorkflowController({
     isCreateWorkflowMode,
+    isManagingProfiles,
     isCvIdModalOpen,
     isSavingCvId,
     cvReview,
@@ -761,7 +769,6 @@ export default function App() {
     handleUpdateApplicationProfileData,
     handleRemapProfileCvText,
     handleCreateNewEntry,
-    handleBeginNewEntry,
     loadProfileIntoJobCvContext
   } = useProfileWorkflowController({
     identifiers: {
@@ -769,6 +776,7 @@ export default function App() {
       emptyApplicationContext: EMPTY_APPLICATION_CONTEXT
     },
     profileState: {
+      hasProfileChanges: Boolean(cvReview && saveState.hasChanges),
       selectedProfileId,
       newProfileId,
       isDraftProfileActive,
@@ -886,7 +894,7 @@ export default function App() {
       const next = typeof updater === "function" ? updater(prev) : updater;
       if (next?.profile_image !== prev?.profile_image) {
         setCvReview((prevReview) => {
-          if (!prevReview) return prevReview;
+          if (!prevReview || isManagingProfiles) return prevReview;
           return {
             ...prevReview,
             canonical: {
@@ -920,7 +928,7 @@ export default function App() {
 
       setApplicationContext((prev) => ({ ...prev, profile_image: imagePath }));
       setCvReview((prev) => {
-        if (!prev) return prev;
+        if (!prev || isManagingProfiles) return prev;
         return {
           ...prev,
           canonical: {
@@ -994,14 +1002,12 @@ export default function App() {
     selectedProfileId,
     setSelectedProfileId,
     loadProfileIntoJobCvContext,
-    loadProfiles,
     handleDeleteProfiles,
     handleExportProfiles,
     handleImportProfiles,
     handleUpdateApplicationProfileData,
     handleRemapProfileCvText,
     handleCreateNewEntry,
-    handleBeginNewEntry,
     isCreatingProfileEntry,
     isLoadingProfile,
     isUpdatingProfileCvText,
@@ -1113,14 +1119,12 @@ export default function App() {
     selectedProfileId,
     onSelectedProfileIdChange: setSelectedProfileId,
     onProfileRowSelect: handleProfileRowSelect,
-    onRefreshProfiles: loadProfiles,
     onDeleteProfiles: handleDeleteProfiles,
     onExportProfiles: handleExportProfiles,
     onImportProfiles: handleImportProfiles,
     onUpdateProfileCvText: handleUpdateApplicationProfileData,
     onRemapProfileCvText: handleRemapProfileCvText,
     onCreateNewEntry: handleCreateNewEntry,
-    onBeginNewEntry: handleBeginNewEntry,
     isCreatingProfileEntry,
     isLoadingProfile,
     isUpdatingProfileCvText,

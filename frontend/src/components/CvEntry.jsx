@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronRight, Download, PencilLine, Plus, Search, RotateCcw, Sparkles, Tag, Trash2, Upload } from "lucide-react";
-import { Progress, Spinner } from "@chakra-ui/react";
+import { ChevronDown, ChevronRight, Download, PencilLine, Plus, Sparkles, Tag, Trash2, Upload } from "lucide-react";
+import { Button, Progress, Spinner } from "@chakra-ui/react";
+import CvProfileList from "./CvProfileList";
+import { buildNextVersionedProfileId } from "../workflow/profiles/profileIdUtils";
 import CvIdModal from "./CvIdModal";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 
@@ -65,91 +67,11 @@ Rock climbing, chess, espresso brewing
 PROJECTS
 Open-source feature drift monitor for tabular models (github.com/alexrivers/drift-watch)`;
 
-const formatDateTime = (value) => {
-  if (!value) return "-";
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return "-";
-  return parsed.toLocaleDateString("en-GB", {
-    year: "numeric",
-    month: "short",
-    day: "2-digit"
-  });
-};
-
-const normalizeText = (value) => String(value || "").toLowerCase();
-
-const fuzzyFieldMatch = (query, text) => {
-  const q = normalizeText(query).trim();
-  const t = normalizeText(text);
-  if (!q || q.length < 4) return false;
-  if (t.includes(q)) return true;
-  let qi = 0;
-  let startIndex = -1;
-  let endIndex = -1;
-  for (let ti = 0; ti < t.length && qi < q.length; ti += 1) {
-    if (t[ti] === q[qi]) {
-      if (startIndex === -1) startIndex = ti;
-      endIndex = ti;
-      qi += 1;
-    }
-  }
-  if (qi !== q.length) return false;
-  // Reject very wide matches to avoid matching almost every row.
-  const span = endIndex - startIndex + 1;
-  return span <= q.length * 3;
-};
-
-const profileSearchFields = (profile) => [
-  profile.profile_id,
-  profile.company,
-  profile.application_status,
-  profile.application_date,
-  profile.job_title,
-  profile.job_description,
-  profile.job_url,
-  profile.template_id,
-  profile.audit?.raw_resume_text,
-  JSON.stringify(profile.data || {})
-];
-
-const profileMatchesQuery = (profile, query) => {
-  const normalized = normalizeText(query).trim();
-  if (!normalized) return true;
-  const terms = normalized.split(/\s+/).filter(Boolean);
-  const fields = profileSearchFields(profile).map((field) => normalizeText(field));
-  return terms.every((term) => fields.some((field) => field.includes(term) || fuzzyFieldMatch(term, field)));
-};
-
-const statusBadgeClass = (status) => {
-  const normalized = normalizeText(status);
-  if (normalized === "offer" || normalized === "invited" || normalized === "interviewing") return "status-badge is-positive";
-  if (normalized === "applied" || normalized === "in-prep") return "status-badge is-neutral";
-  if (normalized === "rejected" || normalized === "closed") return "status-badge is-negative";
-  return "status-badge";
-};
-
-const nextProfileVersionName = (profileId) => {
-  const normalized = (profileId || "profile").trim() || "profile";
-  const match = normalized.match(/^(.*?)-v(\d+)$/);
-  if (match) {
-    return `${match[1]}-v${Number(match[2]) + 1}`;
-  }
-  return `${normalized}-v2`;
-};
-
-const PROFILE_TABLE_COLUMNS = [
-  { key: "profile_id", label: "CV profile", sortable: true, defaultWidth: 220, minWidth: 150 },
-  { key: "company", label: "Company", sortable: true, defaultWidth: 165, minWidth: 120 },
-  { key: "application_status", label: "Status", sortable: true, defaultWidth: 108, minWidth: 88 },
-  { key: "job_title", label: "Job title", sortable: true, defaultWidth: 215, minWidth: 140 },
-  { key: "template_id", label: "Template", sortable: true, defaultWidth: 112, minWidth: 92 },
-  { key: "revision", label: "Revision", sortable: true, defaultWidth: 84, minWidth: 72 },
-  { key: "cv_text", label: "CV text", sortable: false, defaultWidth: 98, minWidth: 84 },
-  { key: "updated", label: "Updated", sortable: true, defaultWidth: 132, minWidth: 108 }
-];
-
 export default function CvEntry({
   cvProfiles,
+  profilesLoading,
+  activeProfileId,
+  saveState,
   profilesError,
   selectedProfileId,
   onSelectedProfileIdChange,
@@ -160,7 +82,6 @@ export default function CvEntry({
   onExportProfiles,
   onImportProfiles,
   onCreateNewEntry,
-  onBeginNewEntry,
   isCreatingProfileEntry,
   isLoadingProfile,
   isUpdatingProfileCvText,
@@ -181,13 +102,10 @@ export default function CvEntry({
   draftProfileId,
   isDraftProfileActive,
   contextMode = "create",
-  hideCreateProfileButton = false,
   hideUpdateAction = false,
   hideTailorAction = false,
   hideTailorProgress = false,
   tailorActionDisabled,
-  autoOpenProfileIdDialog = false,
-  profileTableCollapsedByDefault = false,
   applicationContextDefaultCollapsed = false,
   collapsible = false,
   defaultCollapsed = false,
@@ -196,24 +114,20 @@ export default function CvEntry({
   tailorContext = null
 }) {
   const isJobMode = contextMode === "job";
-  const setupEyebrow = isJobMode ? "CV generation" : "Profile setup";
-  const setupTitle = isJobMode ? "Application context" : "Profile & context setup";
+  const setupEyebrow = "CV generation";
+  const setupTitle = "Application context";
+  const busy = isLoadingProfile || isCreatingProfileEntry || isRemappingProfileCvText
+    || isProfileBulkActionBusy || saveState?.status === "saving";
   const [showExampleCvText, setShowExampleCvText] = useState(false);
-  const [profileSearchDraft, setProfileSearchDraft] = useState("");
-  const [profileSearchQuery, setProfileSearchQuery] = useState("");
-  const [sortBy, setSortBy] = useState("updated");
-  const [sortDirection, setSortDirection] = useState("desc");
   const [remapDialogOpen, setRemapDialogOpen] = useState(false);
   const [remapProfileName, setRemapProfileName] = useState("");
   const [newEntryDialogOpen, setNewEntryDialogOpen] = useState(false);
   const [newEntryDialogMode, setNewEntryDialogMode] = useState("create-and-save");
   const [newEntryProfileName, setNewEntryProfileName] = useState("");
   const [newEntryError, setNewEntryError] = useState("");
-  const [profileBrowserOpen, setProfileBrowserOpen] = useState(!profileTableCollapsedByDefault);
+  const [profileBrowserOpen, setProfileBrowserOpen] = useState(isJobMode);
   const [applicationContextOpen, setApplicationContextOpen] = useState(!applicationContextDefaultCollapsed);
   const [entryCollapsed, setEntryCollapsed] = useState(defaultCollapsed);
-  const [profileTableHeight, setProfileTableHeight] = useState(420);
-  const [columnWidths, setColumnWidths] = useState(() => PROFILE_TABLE_COLUMNS.map((column) => column.defaultWidth));
   const [selectedProfileIds, setSelectedProfileIds] = useState(new Set());
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeletingProfiles, setIsDeletingProfiles] = useState(false);
@@ -223,24 +137,17 @@ export default function CvEntry({
   const [importError, setImportError] = useState("");
   const [isImportingProfiles, setIsImportingProfiles] = useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
-  const searchInputRef = useRef(null);
-  const searchButtonRef = useRef(null);
-  const resetButtonRef = useRef(null);
   const actionsMenuButtonRef = useRef(null);
   const actionsMenuContainerRef = useRef(null);
-  const firstRowRef = useRef(null);
-  const exampleButtonRef = useRef(null);
-  const updateProfileButtonRef = useRef(null);
-  const tailorButtonRef = useRef(null);
-  const cvTextRef = useRef(null);
-  const isResizingTableRef = useRef(false);
-  const tableResizeStartYRef = useRef(0);
-  const tableResizeStartHeightRef = useRef(420);
-  const columnResizeIndexRef = useRef(-1);
-  const columnResizeStartXRef = useRef(0);
-  const columnResizeStartWidthRef = useRef(0);
-  const autoOpenProfileIdHandledRef = useRef(false);
   const importFileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!isJobMode) {
+      setProfileBrowserOpen(false);
+      setApplicationContextOpen(false);
+      setSelectedProfileIds(new Set());
+    }
+  }, [activeProfileId, isJobMode]);
 
   const profilesWithDraft = useMemo(() => {
     if (!isDraftProfileActive || !draftProfileId) return cvProfiles;
@@ -289,84 +196,6 @@ export default function CvEntry({
   );
   const canSaveProfile = hasPersistedSelectedProfile || Boolean(String(newProfileId || "").trim());
 
-  useEffect(() => {
-    if (!autoOpenProfileIdDialog) {
-      autoOpenProfileIdHandledRef.current = false;
-      return;
-    }
-    if (autoOpenProfileIdHandledRef.current) return;
-    if (newEntryDialogOpen) return;
-
-    autoOpenProfileIdHandledRef.current = true;
-    openNewEntryDialog("assign-id");
-  }, [autoOpenProfileIdDialog, newEntryDialogOpen]);
-
-  const compareProfiles = (a, b) => {
-    const leftDate = Date.parse(a.updated_at || a.created_at || "") || 0;
-    const rightDate = Date.parse(b.updated_at || b.created_at || "") || 0;
-    const getValue = (profile, key) => {
-      if (key === "updated") return Date.parse(profile.updated_at || profile.created_at || "") || 0;
-      if (key === "revision") return Number(profile.revision || 0);
-      return normalizeText(profile?.[key]);
-    };
-    const left = sortBy === "updated" ? leftDate : getValue(a, sortBy);
-    const right = sortBy === "updated" ? rightDate : getValue(b, sortBy);
-    if (left < right) return sortDirection === "asc" ? -1 : 1;
-    if (left > right) return sortDirection === "asc" ? 1 : -1;
-    return normalizeText(a.profile_id).localeCompare(normalizeText(b.profile_id));
-  };
-
-  const sortedProfiles = useMemo(() => {
-    const filtered = profilesWithDraft.filter((profile) => profileMatchesQuery(profile, profileSearchQuery));
-    const sorted = [...filtered].sort(compareProfiles);
-    return sorted;
-  }, [profilesWithDraft, profileSearchQuery, sortBy, sortDirection]);
-
-  const treeRows = useMemo(() => {
-    const profileMap = new Map(sortedProfiles.map((profile) => [profile.profile_id, profile]));
-    const childMap = new Map();
-    const roots = [];
-
-    sortedProfiles.forEach((profile) => {
-      const parentId = String(profile.parent_profile_id || "").trim();
-      if (parentId && profileMap.has(parentId)) {
-        if (!childMap.has(parentId)) childMap.set(parentId, []);
-        childMap.get(parentId).push(profile);
-      } else {
-        roots.push(profile);
-      }
-    });
-
-    childMap.forEach((children) => children.sort(compareProfiles));
-    roots.sort(compareProfiles);
-
-    const flattened = [];
-    const visit = (profile, depth, guideLevels, isLastSibling) => {
-      const parentId = String(profile.parent_profile_id || "").trim();
-      const isRoot = !parentId || !profileMap.has(parentId);
-      flattened.push({
-        profile,
-        depth,
-        parentId,
-        isRoot,
-        hasCvText: Boolean(String(profile?.audit?.raw_resume_text || "").trim()),
-        guideLevels,
-        isLastSibling
-      });
-      const children = childMap.get(profile.profile_id) || [];
-      children.forEach((child, childIndex) => {
-        const childIsLast = childIndex === children.length - 1;
-        visit(child, depth + 1, [...guideLevels, !isLastSibling], childIsLast);
-      });
-    };
-
-    roots.forEach((root, rootIndex) => {
-      const isLastRoot = rootIndex === roots.length - 1;
-      visit(root, 0, [], isLastRoot);
-    });
-    return flattened;
-  }, [sortedProfiles, sortBy, sortDirection]);
-
   const remapTargetExists = useMemo(
     () => cvProfiles.some((profile) => profile.profile_id === remapProfileName.trim()),
     [cvProfiles, remapProfileName]
@@ -376,26 +205,6 @@ export default function CvEntry({
     () => Array.from(selectedProfileIds).filter((id) => persistedProfileIdSet.has(id)),
     [selectedProfileIds, persistedProfileIdSet]
   );
-
-  const visiblePersistedProfileIds = useMemo(
-    () => treeRows
-      .map((row) => row.profile?.profile_id || "")
-      .filter((id) => id && persistedProfileIdSet.has(id)),
-    [treeRows, persistedProfileIdSet]
-  );
-
-  const areAllVisibleRowsSelected = useMemo(
-    () =>
-      visiblePersistedProfileIds.length > 0
-      && visiblePersistedProfileIds.every((id) => selectedProfileIds.has(id)),
-    [visiblePersistedProfileIds, selectedProfileIds]
-  );
-
-  useEffect(() => {
-    if (profileTableCollapsedByDefault) {
-      setProfileBrowserOpen(false);
-    }
-  }, [profileTableCollapsedByDefault]);
 
   useEffect(() => {
     if (defaultCollapsed) {
@@ -458,60 +267,18 @@ export default function CvEntry({
     };
   }, [actionsMenuOpen]);
 
-  const handleProfileSelect = (profile) => {
-    if (profileTableCollapsedByDefault) {
-      setProfileBrowserOpen(false);
-    }
-    if (onProfileRowSelect) {
-      onProfileRowSelect(profile);
-      return;
-    }
-    onSelectedProfileIdChange(profile.profile_id);
-  };
-
-  const handleProfileRowKeyDown = (event, profile) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      handleProfileSelect(profile);
-    }
-  };
-
-  const focusFirstRow = () => {
-    firstRowRef.current?.focus();
-  };
-
-  const focusElementById = (id) => {
-    document.getElementById(id)?.focus();
-  };
-
-  const focusCvText = () => {
-    cvTextRef.current?.focus();
-  };
-
   const openNewEntryDialog = (mode = "create-and-save") => {
     setNewEntryDialogMode(mode);
-    if (mode === "create-and-save") {
-      onBeginNewEntry?.();
-    }
-    const defaultName = String(newProfileId || "").trim();
+    const defaultName = mode === "assign-id" ? String(newProfileId || "").trim() : "";
     setNewEntryProfileName(defaultName);
     setNewEntryError("");
     setNewEntryDialogOpen(true);
   };
 
-  const buildVersionedIdSuggestion = (rawId) => {
-    const base = String(rawId || "").trim();
-    if (!base) return "v2";
-    const normalizedBase = base.replace(/-v\d+$/i, "");
-    let version = 2;
-    let candidate = `${normalizedBase}-v${version}`;
-    const existing = new Set(cvProfiles.map((profile) => String(profile.profile_id || "").toLowerCase()));
-    while (existing.has(candidate.toLowerCase())) {
-      version += 1;
-      candidate = `${normalizedBase}-v${version}`;
-    }
-    return candidate;
-  };
+  const buildVersionedIdSuggestion = (profileId) => buildNextVersionedProfileId({
+    profileId,
+    existingIds: Array.from(persistedProfileIdSet)
+  });
 
   const handleConfirmCreateEntry = async () => {
     const requestedName = newEntryProfileName.trim();
@@ -521,20 +288,14 @@ export default function CvEntry({
     }
 
     if (newEntryDialogMode === "assign-id") {
-      const normalizedName = String(requestedName || "").trim();
-      if (!normalizedName) {
-        setNewEntryError("CV id is required.");
-        return;
-      }
-      const exists = cvProfiles.some((profile) => profile.profile_id === normalizedName);
-      if (exists) {
-        const suggestion = buildVersionedIdSuggestion(normalizedName);
+      if (persistedProfileIdSet.has(requestedName)) {
+        const suggestion = buildVersionedIdSuggestion(requestedName);
         setNewEntryProfileName(suggestion);
-        setNewEntryError(`CV id '${normalizedName}' already exists. Try '${suggestion}'.`);
+        setNewEntryError(`CV id '${requestedName}' already exists. Try '${suggestion}'.`);
         return;
       }
       onSelectedProfileIdChange("");
-      onNewProfileIdChange?.(normalizedName);
+      onNewProfileIdChange?.(requestedName);
       setNewEntryDialogOpen(false);
       setNewEntryError("");
       return;
@@ -559,7 +320,7 @@ export default function CvEntry({
 
   const openRemapDialog = () => {
     const defaultSuggested = hasPersistedSelectedProfile
-      ? nextProfileVersionName(selectedProfile?.profile_id || selectedProfileId || "profile")
+      ? buildVersionedIdSuggestion(selectedProfileId)
       : (newProfileId.trim() || "");
     const suggested = typeof remapSuggestionBuilder === "function"
       ? (remapSuggestionBuilder({
@@ -586,271 +347,11 @@ export default function CvEntry({
   };
 
 
-  const toggleSort = (nextSortBy) => {
-    if (sortBy === nextSortBy) {
-      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
-      return;
-    }
-    setSortBy(nextSortBy);
-    setSortDirection(nextSortBy === "updated" || nextSortBy === "revision" ? "desc" : "asc");
-  };
-
-  const renderSortHeader = (label, key) => (
-    <button type="button" className="table-sort-button" onClick={() => toggleSort(key)}>
-      <span>{label}</span>
-      {sortBy === key ? <span className="table-sort-indicator">{sortDirection === "asc" ? "↑" : "↓"}</span> : null}
-    </button>
-  );
-
-  const handleTableResizeStart = (event) => {
-    isResizingTableRef.current = true;
-    tableResizeStartYRef.current = event.clientY;
-    tableResizeStartHeightRef.current = profileTableHeight;
-    document.body.style.cursor = "ns-resize";
-    document.body.style.userSelect = "none";
-  };
-
-  const handleColumnResizeStart = (event, columnIndex) => {
-    event.preventDefault();
-    event.stopPropagation();
-    columnResizeIndexRef.current = columnIndex;
-    columnResizeStartXRef.current = event.clientX;
-    columnResizeStartWidthRef.current = columnWidths[columnIndex];
-    document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
-  };
-
   useEffect(() => {
     if (applicationContextDefaultCollapsed) {
       setApplicationContextOpen(false);
     }
   }, [applicationContextDefaultCollapsed]);
-
-  useEffect(() => {
-    const onMouseMove = (event) => {
-      if (columnResizeIndexRef.current >= 0) {
-        const index = columnResizeIndexRef.current;
-        const delta = event.clientX - columnResizeStartXRef.current;
-        const minWidth = PROFILE_TABLE_COLUMNS[index]?.minWidth || 80;
-        const nextWidth = Math.max(minWidth, columnResizeStartWidthRef.current + delta);
-        setColumnWidths((prev) => {
-          if (prev[index] === nextWidth) return prev;
-          const updated = [...prev];
-          updated[index] = nextWidth;
-          return updated;
-        });
-        return;
-      }
-
-      if (!isResizingTableRef.current) return;
-      const delta = event.clientY - tableResizeStartYRef.current;
-      const next = Math.min(Math.max(tableResizeStartHeightRef.current + delta, 240), 920);
-      setProfileTableHeight(next);
-    };
-
-    const onMouseUp = () => {
-      const wasColumnResizing = columnResizeIndexRef.current >= 0;
-      if (wasColumnResizing) {
-        columnResizeIndexRef.current = -1;
-      }
-
-      const wasTableResizing = isResizingTableRef.current;
-      if (wasTableResizing) {
-        isResizingTableRef.current = false;
-      }
-
-      if (wasColumnResizing || wasTableResizing) {
-        document.body.style.cursor = "";
-        document.body.style.userSelect = "";
-      }
-    };
-
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
-    return () => {
-      window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseup", onMouseUp);
-    };
-  }, [profileTableHeight]);
-
-  const renderProfileHeaderCell = (column, index) => (
-    <th key={column.key} className="cv-profile-table-header-cell">
-      <div className="cv-profile-table-header-content">
-        {column.sortable
-          ? renderSortHeader(column.label, column.key)
-          : <span className="table-header-label">{column.label}</span>}
-      </div>
-      {index < PROFILE_TABLE_COLUMNS.length - 1 ? (
-        <span
-          className="cv-profile-column-resizer"
-          role="separator"
-          aria-orientation="vertical"
-          aria-label={`Resize ${column.label} column`}
-          onMouseDown={(event) => handleColumnResizeStart(event, index)}
-          title={`Drag to resize ${column.label} column`}
-        />
-      ) : null}
-    </th>
-  );
-
-  const renderProfileTable = () => (
-    <table className="cv-profile-table">
-      <colgroup>
-        <col style={{ width: "44px" }} />
-        {columnWidths.map((width, index) => (
-          <col key={PROFILE_TABLE_COLUMNS[index].key} style={{ width: `${width}px` }} />
-        ))}
-      </colgroup>
-      <thead>
-        <tr>
-          <th className="cv-profile-table-header-cell cv-profile-select-col">
-            <input
-              type="checkbox"
-              className="cv-profile-row-select"
-              aria-label="Select all visible profiles"
-              checked={areAllVisibleRowsSelected}
-              onChange={(event) => {
-                const nextChecked = event.target.checked;
-                setSelectedProfileIds((prev) => {
-                  const next = new Set(prev);
-                  visiblePersistedProfileIds.forEach((id) => {
-                    if (nextChecked) {
-                      next.add(id);
-                    } else {
-                      next.delete(id);
-                    }
-                  });
-                  return next;
-                });
-              }}
-            />
-          </th>
-          {PROFILE_TABLE_COLUMNS.map((column, index) => renderProfileHeaderCell(column, index))}
-        </tr>
-      </thead>
-      <tbody>{renderProfileTableRows()}</tbody>
-    </table>
-  );
-
-  const renderProfileTableRows = () => {
-    if (profilesError) {
-      return (
-        <tr>
-          <td colSpan={9}>
-            <p className="error">Failed to load profiles: {profilesError}</p>
-          </td>
-        </tr>
-      );
-    }
-
-    if (treeRows.length === 0) {
-      return (
-        <tr>
-          <td colSpan={9}>
-            <p className="helper">No matching profiles found.</p>
-          </td>
-        </tr>
-      );
-    }
-
-    return treeRows.map((row, index) => {
-      const { profile, depth, parentId, isRoot, hasCvText, guideLevels, isLastSibling } = row;
-      const isSelected = selectedProfileId === profile.profile_id;
-      const ancestorGuideLevels = guideLevels.slice(0, -1);
-      const firstContinuingGuideIndex = ancestorGuideLevels.findIndex((hasNext) => hasNext);
-      return (
-        <tr
-          key={profile.profile_id}
-          ref={index === 0 ? firstRowRef : null}
-          className={isSelected ? "is-selected" : ""}
-          onClick={() => handleProfileSelect(profile)}
-          onKeyDown={(event) => handleProfileRowKeyDown(event, profile)}
-          tabIndex={0}
-          role="button"
-          aria-selected={isSelected}
-          aria-label={`Load profile ${profile.profile_id}`}
-        >
-          <td className="cv-profile-select-col">
-            <input
-              type="checkbox"
-              className="cv-profile-row-select"
-              aria-label={`Select profile ${profile.profile_id}`}
-              checked={selectedProfileIds.has(profile.profile_id)}
-              disabled={!persistedProfileIdSet.has(profile.profile_id)}
-              onClick={(event) => event.stopPropagation()}
-              onChange={(event) => {
-                event.stopPropagation();
-                const checked = event.target.checked;
-                setSelectedProfileIds((prev) => {
-                  const next = new Set(prev);
-                  if (checked) {
-                    next.add(profile.profile_id);
-                  } else {
-                    next.delete(profile.profile_id);
-                  }
-                  return next;
-                });
-              }}
-            />
-          </td>
-          <td className="cv-profile-tree-td">
-            {!isRoot ? (
-              <span className="cv-profile-tree-rail" aria-hidden="true">
-                {firstContinuingGuideIndex >= 0 ? (
-                  <span
-                    key={`${profile.profile_id}-guide-${firstContinuingGuideIndex}`}
-                    className="cv-profile-tree-guide-col"
-                    style={{ left: `${(firstContinuingGuideIndex + 1) * 20 - 10}px` }}
-                  />
-                ) : null}
-                <span
-                  className={`cv-profile-tree-branch ${isLastSibling ? "is-last" : "has-next"}`}
-                  style={{ left: `${depth * 20 - 10}px` }}
-                />
-              </span>
-            ) : null}
-            <div className="cv-profile-tree-cell">
-              <div className="cv-profile-tree-main" style={{ paddingLeft: `${8 + depth * 20}px` }}>
-                <span
-                  className={`cv-profile-tree-label${isRoot ? " is-root" : ""}`}
-                  title={profile.profile_id}
-                >
-                  {profile.profile_id}
-                </span>
-              </div>
-            </div>
-          </td>
-          <td>
-            <span className="cv-profile-table-text" title={profile.company || "-"}>
-              {profile.company || "-"}
-            </span>
-          </td>
-          <td>
-            {profile.application_status ? (
-              <span className={statusBadgeClass(profile.application_status)}>{profile.application_status}</span>
-            ) : "-"}
-          </td>
-          <td>
-            <span className="cv-profile-table-text" title={profile.job_title || "-"}>
-              {profile.job_title || "-"}
-            </span>
-          </td>
-          <td>
-            <span className="cv-profile-table-text" title={profile.template_id || "awesomecv"}>
-              {profile.template_id || "awesomecv"}
-            </span>
-          </td>
-          <td>r{profile.revision ?? 0}</td>
-          <td>
-            <span className={`cv-text-availability ${hasCvText ? "is-available" : "is-missing"}`}>
-              {hasCvText ? "Available" : "Missing"}
-            </span>
-          </td>
-          <td>{formatDateTime(profile.updated_at || profile.created_at)}</td>
-        </tr>
-      );
-    });
-  };
 
   const handleExportSelectedProfiles = async () => {
     if (!selectedPersistedProfileIds.length) return;
@@ -1013,33 +514,27 @@ export default function CvEntry({
 
   const renderProfileActionsDropdown = () => (
     <div className="cv-actions-dropdown" ref={actionsMenuContainerRef}>
-      <button
+      <Button
         ref={actionsMenuButtonRef}
         type="button"
-        className={`secondary cv-actions-dropdown-trigger${actionsMenuOpen ? " is-open" : ""}`}
+        size="sm"
+        variant="outline"
+        disabled={busy}
         onClick={() => setActionsMenuOpen((prev) => !prev)}
         aria-haspopup="menu"
         aria-expanded={actionsMenuOpen}
       >
         Actions
         <ChevronDown size={14} />
-      </button>
+      </Button>
       {actionsMenuOpen ? (
         <div className="cv-actions-dropdown-menu" role="menu">
-          {!hideCreateProfileButton ? (
-            <button
-              type="button"
-              className="cv-actions-menu-item"
-              onClick={() => {
-                openNewEntryDialog(isJobMode ? "assign-id" : "create-and-save");
-                setActionsMenuOpen(false);
-              }}
-              role="menuitem"
-            >
-              <Plus size={14} />
-              New profile
+          {isJobMode && !hideUpdateAction && (
+            <button type="button" className="cv-actions-menu-item" role="menuitem"
+              onClick={() => { openNewEntryDialog("assign-id"); setActionsMenuOpen(false); }}>
+              <Plus size={14} /> New profile
             </button>
-          ) : null}
+          )}
           <button
             type="button"
             className="cv-actions-menu-item"
@@ -1060,7 +555,7 @@ export default function CvEntry({
               importFileInputRef.current?.click();
               setActionsMenuOpen(false);
             }}
-            disabled={isProfileBulkActionBusy}
+            disabled={isProfileBulkActionBusy || saveState?.hasChanges}
             role="menuitem"
           >
             <Upload size={14} />
@@ -1089,7 +584,7 @@ export default function CvEntry({
                 setDeleteDialogOpen(true);
                 setActionsMenuOpen(false);
               }}
-              disabled={isProfileBulkActionBusy}
+              disabled={isProfileBulkActionBusy || (saveState?.hasChanges && selectedProfileIds.has(activeProfileId))}
               role="menuitem"
             >
               <Trash2 size={14} />
@@ -1137,7 +632,21 @@ export default function CvEntry({
 
   return (
     <div className={`cv-entry${isJobMode ? " is-job-mode" : ""}`}>
-      {collapsible ? (
+      {!isJobMode ? (
+        <div className="cv-library-header">
+          <h2>My CVs</h2>
+          {activeProfileId && (
+            <Button size="sm" variant="outline" aria-expanded={profileBrowserOpen}
+              onClick={() => setProfileBrowserOpen(!profileBrowserOpen)}>
+              {profileBrowserOpen ? "Back to editor" : "Switch CV"}
+            </Button>
+          )}
+          <Button size="sm" colorPalette="blue" disabled={busy || saveState?.hasChanges}
+            onClick={() => openNewEntryDialog()}>
+            <Plus size={16} /> New CV
+          </Button>
+        </div>
+      ) : collapsible ? (
         <button
           type="button"
           className="cv-entry-header cv-entry-header-toggle"
@@ -1148,9 +657,7 @@ export default function CvEntry({
             <p className="eyebrow">{setupEyebrow}</p>
             <h3>{setupTitle}</h3>
             <p className="helper">
-              {isJobMode
-                ? "Review context and tailor against this job. Profile browsing is optional and collapsed by default."
-                : "Select a profile or start a new entry. Collapse this setup section to focus on preview and editing."}
+              Review context and tailor against this job.
             </p>
           </div>
           <span className="sub-card-toggle-indicator">
@@ -1164,494 +671,258 @@ export default function CvEntry({
             <p className="eyebrow">{setupEyebrow}</p>
             <h3>{setupTitle}</h3>
             <p className="helper">
-              {isJobMode
-                ? "Review context and tailor against this job. Profile browsing is optional and collapsed by default."
-                : "Select a profile or start a new entry directly from this table."}
+              Choose a source CV for this job.
             </p>
           </div>
         </div>
       )}
 
       <div className="cv-entry-panel">
-          {profileTableCollapsedByDefault ? (
-            <details
-              className="cv-profile-collapsible"
-              open={profileBrowserOpen}
-              onToggle={(event) => setProfileBrowserOpen(event.currentTarget.open)}
-            >
-              <summary className="cv-profile-collapsible-summary">
-                <span>Browse and switch CV profiles</span>
-                <span className="sub-card-toggle-indicator">
-                  {profileBrowserOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                  <span>{profileBrowserOpen ? "Collapse" : "Expand"}</span>
-                </span>
-              </summary>
-              <div style={{ marginTop: 12 }}>
-                <div>
-                  <label htmlFor="profileSearch" className="label">Search profiles</label>
-                  <div className="cv-search-row">
-                    <input
-                      ref={searchInputRef}
-                      id="profileSearch"
-                      type="text"
-                      placeholder="Search by profile name, company, status, job title, description, or CV text"
-                      value={profileSearchDraft}
-                      onChange={(e) => setProfileSearchDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          searchButtonRef.current?.click();
-                          searchButtonRef.current?.focus();
-                          return;
-                        }
-                        if (e.key === "Tab" && !e.shiftKey) {
-                          e.preventDefault();
-                          searchButtonRef.current?.focus();
-                        }
-                      }}
-                    />
-                    <div className="cv-search-actions">
-                      <button
-                        ref={searchButtonRef}
-                        type="button"
-                        className="primary cv-search-button"
-                        onClick={() => setProfileSearchQuery(profileSearchDraft)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Tab" && !e.shiftKey) {
-                            e.preventDefault();
-                            resetButtonRef.current?.focus();
-                          }
-                        }}
-                      >
-                        <Search size={14} />
-                        Search
-                      </button>
-                      <button
-                        ref={resetButtonRef}
-                        type="button"
-                        className="ghost cv-reset-button"
-                        onClick={() => {
-                          setProfileSearchDraft("");
-                          setProfileSearchQuery("");
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Tab" && e.shiftKey) {
-                            e.preventDefault();
-                            searchButtonRef.current?.focus();
-                            return;
-                          }
-                          if (e.key === "Tab" && !e.shiftKey) {
-                            e.preventDefault();
-                            actionsMenuButtonRef.current?.focus();
-                          }
-                        }}
-                      >
-                        <RotateCcw size={14} />
-                        Reset
-                      </button>
-                      <div className="cv-search-profile-actions">
-                        {renderProfileActionsDropdown()}
+        {saveState?.hasChanges && <p className="helper">Save your changes before creating a new CV or tailoring a copy.</p>}
+        {(profileBrowserOpen || (!isJobMode && !activeProfileId)) && !profilesError && (
+          <CvProfileList
+            profiles={profilesWithDraft}
+            loading={profilesLoading}
+            activeId={isJobMode ? selectedProfileId : activeProfileId}
+            onOpen={(profile) => {
+              if (!isJobMode && activeProfileId === profile.profile_id) setProfileBrowserOpen(false);
+              else onProfileRowSelect(profile);
+            }}
+            disabled={busy}
+            selectedIds={selectedProfileIds}
+            setSelectedIds={setSelectedProfileIds}
+            actions={renderProfileActionsDropdown()}
+          />
+        )}
+        {isLoadingProfile && <p role="status">Opening CV...</p>}
+        {(isJobMode || activeProfileId) && (
+          <>
+            <div className="sub-card" style={{ marginTop: 4 }}>
+              <div className="sub-card-header">
+                <button
+                  type="button"
+                  className="sub-card-toggle"
+                  onClick={() => setApplicationContextOpen((prev) => !prev)}
+                  aria-expanded={applicationContextOpen}
+                >
+                  <strong>{isJobMode ? "Application context" : "Job details & AI tailoring (optional)"}</strong>
+                  <span className="sub-card-toggle-indicator">
+                    {applicationContextOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                    <span>{applicationContextOpen ? "Collapse" : "Expand"}</span>
+                  </span>
+                </button>
+              </div>
+              {applicationContextOpen ? (
+                <>
+                  <p className="helper">Edit the active profile context used for tailoring and PDF rendering.</p>
+                  <div className="field-grid">
+                    {isJobMode && <>
+                      <div>
+                        <label htmlFor="newProfileName" className="label">CV profile</label>
+                        <input
+                          id="newProfileName"
+                          type="text"
+                          value={newProfileId || selectedProfileId || ""}
+                          readOnly
+                          aria-readonly="true"
+                        />
+                        <p className="helper cv-working-copy-note">
+                          Working copy mode: nothing is saved until you confirm Tailor for a new profile version.
+                        </p>
+                        <button
+                          type="button"
+                          className="secondary cv-profile-id-button"
+                          style={{ marginTop: 8 }}
+                          onClick={() => openNewEntryDialog("assign-id")}
+                        >
+                          Choose profile ID
+                        </button>
                       </div>
+                      <div>
+                        <label htmlFor="cvTemplateEntry" className="label">Template</label>
+                        <select
+                          id="cvTemplateEntry"
+                          value={cvTemplateId}
+                          onChange={(e) => onCvTemplateIdChange(e.target.value)}
+                        >
+                          <option value="awesomecv">AwesomeCV</option>
+                          <option value="hipstercv">HipsterCV</option>
+                        </select>
+                      </div>
+                    </>}
+                    <div>
+                      <label htmlFor="cvLanguageEntry" className="label">Output language</label>
+                      <select
+                        id="cvLanguageEntry"
+                        value={cvOutputLanguage}
+                        onChange={(e) => onCvOutputLanguageChange(e.target.value)}
+                      >
+                        {CV_OUTPUT_LANGUAGES.map((language) => (
+                          <option key={language.value} value={language.value}>{language.label}</option>
+                        ))}
+                      </select>
                     </div>
                   </div>
-                </div>
 
-                <div className="cv-profile-table-wrap">
-                  <div className="cv-profile-table-wrap-inner" style={{ maxHeight: `${profileTableHeight}px` }}>
-                  {renderProfileTable()}
-                  </div>
-                  <div
-                    className="cv-profile-table-resizer"
-                    role="separator"
-                    aria-orientation="horizontal"
-                    onMouseDown={handleTableResizeStart}
-                    title="Drag to resize profile list height"
-                  />
-                </div>
-              </div>
-            </details>
-          ) : (
-            <div className={`cv-profile-browser-layout${selectedProfile ? " has-selection" : ""}`}>
-              <div className="cv-profile-browser-search">
-                <label htmlFor="profileSearch" className="label">Search profiles</label>
-                <div className="cv-search-row">
-                  <input
-                    ref={searchInputRef}
-                    id="profileSearch"
-                    type="text"
-                    placeholder="Search by profile name, company, status, job title, description, or CV text"
-                    value={profileSearchDraft}
-                    onChange={(e) => setProfileSearchDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Tab" && e.shiftKey) {
-                        e.preventDefault();
-                        return;
-                      }
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        searchButtonRef.current?.click();
-                        searchButtonRef.current?.focus();
-                        return;
-                      }
-                      if (e.key === "Tab" && !e.shiftKey) {
-                        e.preventDefault();
-                        searchButtonRef.current?.focus();
-                      }
-                    }}
-                  />
-                  <div className="cv-search-actions">
-                    <button
-                      ref={searchButtonRef}
-                      type="button"
-                      className="primary cv-search-button"
-                      onClick={() => setProfileSearchQuery(profileSearchDraft)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Tab" && !e.shiftKey) {
-                          e.preventDefault();
-                          resetButtonRef.current?.focus();
-                        }
-                      }}
-                    >
-                      <Search size={14} />
-                      Search
-                    </button>
-                    <button
-                      ref={resetButtonRef}
-                      type="button"
-                      className="ghost cv-reset-button"
-                      onClick={() => {
-                        setProfileSearchDraft("");
-                        setProfileSearchQuery("");
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Tab" && e.shiftKey) {
-                          e.preventDefault();
-                          searchButtonRef.current?.focus();
-                          return;
-                        }
-                        if (e.key === "Tab" && !e.shiftKey) {
-                          e.preventDefault();
-                          actionsMenuButtonRef.current?.focus();
-                        }
-                      }}
-                    >
-                      <RotateCcw size={14} />
-                      Reset
-                    </button>
-                    <div className="cv-search-profile-actions">
-                      {renderProfileActionsDropdown()}
+                  <div className="field-grid">
+                    <div>
+                      <label htmlFor="ctxCompany" className="label">Company</label>
+                      <input
+                        id="ctxCompany"
+                        value={applicationContext.company || ""}
+                        onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, company: e.target.value }))}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="ctxDate" className="label">Application date</label>
+                      <input
+                        id="ctxDate"
+                        type="date"
+                        value={applicationContext.application_date || ""}
+                        onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, application_date: e.target.value }))}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="ctxJobTitle" className="label">Job title</label>
+                      <input
+                        id="ctxJobTitle"
+                        value={applicationContext.job_title || ""}
+                        onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, job_title: e.target.value }))}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="ctxStatus" className="label">Application status</label>
+                      <select
+                        id="ctxStatus"
+                        className="app-status-select"
+                        value={applicationContext.application_status || ""}
+                        onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, application_status: e.target.value }))}
+                      >
+                        <option value="">Not set</option>
+                        <option value="in-prep">In preparation</option>
+                        <option value="applied">Applied</option>
+                        <option value="invited">Invited</option>
+                        <option value="interviewing">Interviewing</option>
+                        <option value="offer">Offer</option>
+                        <option value="rejected">Rejected</option>
+                        <option value="closed">Closed</option>
+                      </select>
                     </div>
                   </div>
-                </div>
-              </div>
 
-              <div className="cv-profile-browser-table">
-                <div className="cv-profile-table-wrap">
-                  <div className="cv-profile-table-wrap-inner" style={{ maxHeight: `${profileTableHeight}px` }}>
-                    {renderProfileTable()}
+                  <div className="field-grid">
+                    <div style={{ gridColumn: "1 / -1" }}>
+                      <label htmlFor="ctxJobUrl" className="label">Job URL</label>
+                      <input
+                        id="ctxJobUrl"
+                        value={applicationContext.job_url || ""}
+                        placeholder="https://..."
+                        onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, job_url: e.target.value }))}
+                      />
+                    </div>
+                    <div style={{ gridColumn: "1 / -1" }}>
+                      <label htmlFor="ctxJobDescription" className="label">Job description</label>
+                      <textarea
+                        id="ctxJobDescription"
+                        rows={5}
+                        value={applicationContext.job_description || ""}
+                        onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, job_description: e.target.value }))}
+                        placeholder="Optional: paste a job description to tailor CV remapping"
+                      />
+                    </div>
+                    <div style={{ gridColumn: "1 / -1" }}>
+                      <label htmlFor="loadedProfileCvText" className="label">CV text</label>
+                      <textarea
+                        id="loadedProfileCvText"
+                        rows={8}
+                        placeholder="Paste or edit CV text for this profile"
+                        value={resumeText}
+                        onChange={(e) => onResumeTextChange(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="ghost cv-example-toggle"
+                        onClick={() => setShowExampleCvText((prev) => !prev)}
+                      >
+                        <Tag size={14} />
+                        {showExampleCvText ? "Hide example CV text" : "Show example CV text"}
+                      </button>
+                      {showExampleCvText ? <pre className="example-box">{EXAMPLE_CV_TEXT}</pre> : null}
+                    </div>
                   </div>
-                  <div
-                    className="cv-profile-table-resizer"
-                    role="separator"
-                    aria-orientation="horizontal"
-                    onMouseDown={handleTableResizeStart}
-                    title="Drag to resize profile list height"
-                  />
-                </div>
-              </div>
-
-              {selectedProfile ? (
-                <div className="sub-card cv-profile-browser-details">
-                  <div className="sub-card-header">
-                    <strong>Selected profile details</strong>
-                  </div>
-                  <div className="cv-profile-details-grid">
-                    <span><strong>Profile:</strong> {selectedProfile.profile_id}</span>
-                    <span><strong>Company:</strong> {selectedProfile.company || "-"}</span>
-                    <span><strong>Status:</strong> {selectedProfile.application_status || "not set"}</span>
-                    <span><strong>Role:</strong> {selectedProfile.job_title || "-"}</span>
-                    <span><strong>Template:</strong> {selectedProfile.template_id || "awesomecv"}</span>
-                    <span><strong>Revision:</strong> r{selectedProfile.revision ?? 0}</span>
-                    <span><strong>Updated:</strong> {formatDateTime(selectedProfile.updated_at || selectedProfile.created_at)}</span>
-                    <span><strong>CV text:</strong> {String(selectedProfile?.audit?.raw_resume_text || "").trim() ? "Available" : "Missing"}</span>
-                  </div>
-                </div>
+                </>
               ) : null}
             </div>
-          )}
-
-          <div className="sub-card" style={{ marginTop: 4 }}>
-            <div className="sub-card-header">
-              <button
-                type="button"
-                className="sub-card-toggle"
-                onClick={() => setApplicationContextOpen((prev) => !prev)}
-                aria-expanded={applicationContextOpen}
-              >
-                <strong>Application context</strong>
-                <span className="sub-card-toggle-indicator">
-                  {applicationContextOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                  <span>{applicationContextOpen ? "Collapse" : "Expand"}</span>
-                </span>
-              </button>
-            </div>
-            {applicationContextOpen ? (
-              <>
-            <p className="helper">Edit the active profile context used for tailoring and PDF rendering.</p>
-            <div className="field-grid">
-              <div>
-                <label htmlFor="newProfileName" className="label">CV profile</label>
-                <input
-                  id="newProfileName"
-                  type="text"
-                  value={newProfileId || selectedProfileId || ""}
-                  readOnly
-                  aria-readonly="true"
-                />
-                {isJobMode ? (
-                  <p className="helper cv-working-copy-note">
-                    Working copy mode: nothing is saved until you confirm Tailor for a new profile version.
-                  </p>
+            {(isJobMode || applicationContextOpen) && (
+              <div className="cv-entry-cta-wrap">
+                {isJobMode && tailorContext && !hideTailorAction ? (
+                  <div className="w1-tailor-context">
+                    <p className="w1-tailor-context-title">
+                      Create an editable, job-tailored copy for {tailorContext.jobTitle || "this role"}
+                      {tailorContext.company ? ` at ${tailorContext.company}` : ""}.
+                    </p>
+                    <div className="w1-tailor-context-grid">
+                      <span><strong>Target job:</strong> {(tailorContext.jobTitle || "-")}{tailorContext.company ? ` · ${tailorContext.company}` : ""}</span>
+                      <span><strong>Source profile:</strong> {tailorContext.sourceProfileId || "none selected"}</span>
+                      <span><strong>Target profile:</strong> {tailorContext.targetProfileId || "auto-generated"}</span>
+                      <span><strong>Template + language:</strong> {tailorContext.templateId || "awesomecv"} · {tailorContext.outputLanguage || "english"}</span>
+                    </div>
+                  </div>
                 ) : null}
-                {isJobMode ? (
-                  <button
-                    type="button"
-                    className="secondary cv-profile-id-button"
-                    style={{ marginTop: 8 }}
-                    onClick={() => openNewEntryDialog("assign-id")}
-                  >
-                    Choose profile ID
-                  </button>
-                ) : null}
+                <div className="cv-entry-actions">
+                  {!hideUpdateAction ? (
+                    <button
+                      type="button"
+                      className="secondary cv-action-save"
+                      onClick={handleSaveProfileClick}
+                      disabled={isUpdatingProfileCvText || isLoadingProfile}
+                    >
+                      <PencilLine size={14} />
+                      {isUpdatingProfileCvText ? "Saving profile..." : "Save profile"}
+                    </button>
+                  ) : null}
+                  {!hideTailorAction ? (
+                    <button
+                      type="button"
+                      className="primary cv-action-remap llm-action-button"
+                      title="Use AI to tailor this CV profile from your CV text and the job details you added above."
+                      onClick={openRemapDialog}
+                      disabled={typeof tailorActionDisabled === "boolean"
+                        ? tailorActionDisabled
+                        : (busy || saveState?.hasChanges || !resumeText.trim())}
+                    >
+                      <Sparkles size={14} />
+                      {isRemappingProfileCvText ? "Tailoring profile..." : "Tailor CV with AI"}
+                    </button>
+                  ) : null}
+                </div>
               </div>
-              <div>
-                <label htmlFor="cvTemplateEntry" className="label">Template</label>
-                <select
-                  id="cvTemplateEntry"
-                  value={cvTemplateId}
-                  onChange={(e) => onCvTemplateIdChange(e.target.value)}
-                >
-                  <option value="awesomecv">AwesomeCV</option>
-                  <option value="hipstercv">HipsterCV</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="cvLanguageEntry" className="label">Output language</label>
-                <select
-                  id="cvLanguageEntry"
-                  value={cvOutputLanguage}
-                  onChange={(e) => onCvOutputLanguageChange(e.target.value)}
-                >
-                  {CV_OUTPUT_LANGUAGES.map((language) => (
-                    <option key={language.value} value={language.value}>{language.label}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            )}
 
-            <div className="field-grid">
-              <div>
-                <label htmlFor="ctxCompany" className="label">Company</label>
-                <input
-                  id="ctxCompany"
-                  value={applicationContext.company || ""}
-                  onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, company: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label htmlFor="ctxDate" className="label">Application date</label>
-                <input
-                  id="ctxDate"
-                  type="date"
-                  value={applicationContext.application_date || ""}
-                  onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, application_date: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label htmlFor="ctxJobTitle" className="label">Job title</label>
-                <input
-                  id="ctxJobTitle"
-                  value={applicationContext.job_title || ""}
-                  onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, job_title: e.target.value }))}
-                />
-              </div>
-              <div>
-                <label htmlFor="ctxStatus" className="label">Application status</label>
-                <select
-                  id="ctxStatus"
-                  className="app-status-select"
-                  value={applicationContext.application_status || ""}
-                  onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, application_status: e.target.value }))}
-                >
-                  <option value="">Not set</option>
-                  <option value="in-prep">In preparation</option>
-                  <option value="applied">Applied</option>
-                  <option value="invited">Invited</option>
-                  <option value="interviewing">Interviewing</option>
-                  <option value="offer">Offer</option>
-                  <option value="rejected">Rejected</option>
-                  <option value="closed">Closed</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="field-grid">
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label htmlFor="ctxJobUrl" className="label">Job URL</label>
-                <input
-                  id="ctxJobUrl"
-                  value={applicationContext.job_url || ""}
-                  placeholder="https://..."
-                  onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, job_url: e.target.value }))}
-                />
-              </div>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label htmlFor="ctxJobDescription" className="label">Job description</label>
-                <textarea
-                  id="ctxJobDescription"
-                  rows={5}
-                  value={applicationContext.job_description || ""}
-                  onChange={(e) => onApplicationContextChange((prev) => ({ ...prev, job_description: e.target.value }))}
-                  placeholder="Optional: paste a job description to tailor CV remapping"
-                />
-              </div>
-              <div style={{ gridColumn: "1 / -1" }}>
-                <label htmlFor="loadedProfileCvText" className="label">CV text</label>
-                <textarea
-                  ref={cvTextRef}
-                  id="loadedProfileCvText"
-                  rows={8}
-                  placeholder="Paste or edit CV text for this profile"
-                  value={resumeText}
-                  onChange={(e) => onResumeTextChange(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Tab" && !e.shiftKey) {
-                      e.preventDefault();
-                      exampleButtonRef.current?.focus();
-                    }
-                  }}
-                />
-                <button
-                  ref={exampleButtonRef}
-                  type="button"
-                  className="ghost cv-example-toggle"
-                  onClick={() => setShowExampleCvText((prev) => !prev)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Tab" && e.shiftKey) {
-                      e.preventDefault();
-                      focusCvText();
-                      return;
-                    }
-                    if (e.key === "Tab" && !e.shiftKey) {
-                      e.preventDefault();
-                      updateProfileButtonRef.current?.focus();
-                    }
-                  }}
-                >
-                  <Tag size={14} />
-                  {showExampleCvText ? "Hide example CV text" : "Show example CV text"}
-                </button>
-                {showExampleCvText ? <pre className="example-box">{EXAMPLE_CV_TEXT}</pre> : null}
-              </div>
-            </div>
-              </>
-            ) : null}
-          </div>
-
-          <div className="cv-entry-cta-wrap">
-            {isJobMode && tailorContext && !hideTailorAction ? (
-              <div className="w1-tailor-context">
-                <p className="w1-tailor-context-title">
-                  Create an editable, job-tailored copy for {tailorContext.jobTitle || "this role"}
-                  {tailorContext.company ? ` at ${tailorContext.company}` : ""}.
+            {!hideTailorProgress && isRemappingProfileCvText && remapProgress ? (
+              <div className="refinement-progress">
+                <div className="results-loading">
+                  <Spinner size="sm" color="blue.500" />
+                  <span>Tailoring your CV for this role. This can take about a minute.</span>
+                </div>
+                <div className="progress-header">
+                  <span>CV tailoring progress</span>
+                  <span>
+                    {remapProgress.percent}% complete
+                  </span>
+                </div>
+                <Progress.Root value={remapProgress.percent} size="sm" colorPalette="blue">
+                  <Progress.Track>
+                    <Progress.Range />
+                  </Progress.Track>
+                </Progress.Root>
+                <p className="helper">
+                  {remapProgress.elapsedSeconds}s / {remapProgress.timeoutSeconds}s elapsed
                 </p>
-                <div className="w1-tailor-context-grid">
-                  <span><strong>Target job:</strong> {(tailorContext.jobTitle || "-")}{tailorContext.company ? ` · ${tailorContext.company}` : ""}</span>
-                  <span><strong>Source profile:</strong> {tailorContext.sourceProfileId || "none selected"}</span>
-                  <span><strong>Target profile:</strong> {tailorContext.targetProfileId || "auto-generated"}</span>
-                  <span><strong>Template + language:</strong> {tailorContext.templateId || "awesomecv"} · {tailorContext.outputLanguage || "english"}</span>
-                </div>
               </div>
             ) : null}
-            <div className="cv-entry-actions">
-              {!hideUpdateAction ? (
-                <button
-                  ref={updateProfileButtonRef}
-                  type="button"
-                  className="secondary cv-action-save"
-                  onClick={handleSaveProfileClick}
-                  disabled={isUpdatingProfileCvText || isLoadingProfile}
-                  onKeyDown={(e) => {
-                    if (e.key === "Tab" && e.shiftKey) {
-                      e.preventDefault();
-                      exampleButtonRef.current?.focus();
-                      return;
-                    }
-                    if (e.key === "Tab" && !e.shiftKey) {
-                      e.preventDefault();
-                      tailorButtonRef.current?.focus();
-                    }
-                  }}
-                >
-                  <PencilLine size={14} />
-                  {isUpdatingProfileCvText ? "Saving profile..." : "Save profile"}
-                </button>
-              ) : null}
-              {!hideTailorAction ? (
-                <button
-                  ref={tailorButtonRef}
-                  type="button"
-                  className="primary cv-action-remap llm-action-button"
-                  title="Use AI to tailor this CV profile from your CV text and the job details you added above."
-                  onClick={openRemapDialog}
-                  disabled={typeof tailorActionDisabled === "boolean"
-                    ? tailorActionDisabled
-                    : (isRemappingProfileCvText || isLoadingProfile || !resumeText.trim())}
-                  onKeyDown={(e) => {
-                    if (e.key === "Tab" && e.shiftKey) {
-                      e.preventDefault();
-                      if (!hideUpdateAction) {
-                        updateProfileButtonRef.current?.focus();
-                      } else {
-                        exampleButtonRef.current?.focus();
-                      }
-                      return;
-                    }
-                    if (e.key === "Tab" && !e.shiftKey) {
-                      e.preventDefault();
-                      focusElementById("pdf-preview-template-select");
-                    }
-                  }}
-                >
-                  <Sparkles size={14} />
-                  {isRemappingProfileCvText ? "Tailoring profile..." : "Tailor CV using CV text & job description"}
-                </button>
-              ) : null}
-            </div>
-          </div>
-
-          {!hideTailorProgress && isRemappingProfileCvText && remapProgress ? (
-            <div className="refinement-progress">
-              <div className="results-loading">
-                <Spinner size="sm" color="blue.500" />
-                <span>Tailoring your CV for this role. This can take about a minute.</span>
-              </div>
-              <div className="progress-header">
-                <span>CV tailoring progress</span>
-                <span>
-                  {remapProgress.percent}% complete
-                </span>
-              </div>
-              <Progress.Root value={remapProgress.percent} size="sm" colorPalette="blue">
-                <Progress.Track>
-                  <Progress.Range />
-                </Progress.Track>
-              </Progress.Root>
-              <p className="helper">
-                {remapProgress.elapsedSeconds}s / {remapProgress.timeoutSeconds}s elapsed
-              </p>
-            </div>
-          ) : null}
+          </>
+        )}
       </div>
 
       {profilesError && <p className="error">{profilesError}</p>}

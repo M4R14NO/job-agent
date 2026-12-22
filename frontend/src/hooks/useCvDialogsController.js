@@ -321,7 +321,7 @@ export default function useCvDialogsController(options = {}) {
 
   const handleSaveAndSwitchProfile = useCallback(async () => {
     if (!profileSwitchDialog.pendingProfileId) return;
-    const effectiveCurrentProfileId = cvDraftState.targetProfileId || selectedProfileId;
+    const effectiveCurrentProfileId = profileSwitchDialog.diff?.targetProfileId || selectedProfileId;
     if (!effectiveCurrentProfileId) {
       setProfileSwitchDialog((prev) => ({ ...prev, error: "No selected profile to save." }));
       return;
@@ -339,6 +339,9 @@ export default function useCvDialogsController(options = {}) {
 
       if (!existing) {
         throw new Error("Current profile could not be loaded for saving.");
+      }
+      if (existing.revision !== profileSwitchDialog.diff?.existingRevision) {
+        throw new Error("This CV has changed since you opened it. Save a copy before switching.");
       }
 
       const basePayload = cvDraftState.payload || {
@@ -380,7 +383,7 @@ export default function useCvDialogsController(options = {}) {
     closeProfileSwitchDialog,
     contextSnapshotFromProfile,
     cvDraftState.payload,
-    cvDraftState.targetProfileId,
+    profileSwitchDialog.diff,
     loadProfileIntoEditor,
     mergeProfileImageIntoData,
     normalizeHexColor,

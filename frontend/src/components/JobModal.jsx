@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Download, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { generateCoverLetter, parseCvCanonical } from "../api/llm";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
+import PdfPreview from "./PdfPreview";
 
 const RERANK_REASON_EXPLANATIONS = {
   rag: "Strong alignment with retrieval-augmented generation experience and related tooling.",
@@ -206,12 +207,6 @@ export function PdfPreviewCard({
   unsyncedSaveCount = 0,
   workspaceMode = false
 }) {
-  const previewSrc = (() => {
-    if (!pdfUrl) return "";
-    const joiner = pdfUrl.includes("#") ? "&" : "#";
-    return `${pdfUrl}${joiner}zoom=page-width`;
-  })();
-
   const handleTemplateKeyDown = (event) => {
     if (event.key === "Tab" && !event.shiftKey && !disabled && !isGenerating) {
       event.preventDefault();
@@ -370,11 +365,7 @@ export function PdfPreviewCard({
             <p className="helper">{disabledReason || "Preview is disabled until CV form data exists."}</p>
           </div>
         ) : pdfUrl ? (
-          <iframe
-            src={previewSrc}
-            title="CV PDF preview"
-            className="pdf-preview-iframe"
-          />
+          <PdfPreview key={pdfUrl} url={pdfUrl} />
         ) : (
           <div className="pdf-preview-placeholder">
             {isGenerating

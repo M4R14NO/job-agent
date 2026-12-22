@@ -41,6 +41,7 @@ export default function useProfileWorkflowController(options = {}) {
     resumeText,
     applicationContext,
     loadedProfileSnapshot,
+    hasProfileChanges,
     selectedModel,
     lmTimeout,
     activeView,
@@ -168,15 +169,8 @@ export default function useProfileWorkflowController(options = {}) {
       return;
     }
 
-    if (nextProfileId === selectedProfileId) {
-      await loadProfileIntoEditor(nextProfileId);
-      return;
-    }
-
-    const contextDiff = buildApplicationContextDiff();
-    const hasUnsavedChanges = cvDraftState.isDirty || contextDiff.hasChanges;
-
-    if (hasUnsavedChanges) {
+    if (hasProfileChanges) {
+      const contextDiff = buildApplicationContextDiff();
       const contextKeys = new Set([
         "raw_resume_text",
         "company",
@@ -202,7 +196,7 @@ export default function useProfileWorkflowController(options = {}) {
       openProfileSwitchDialog({
         pendingProfileId: nextProfileId,
         diff: {
-          targetProfileId: cvDraftState.targetProfileId || selectedProfileId,
+          targetProfileId: cvDraftState.sourceProfileId || selectedProfileId,
           existingRevision: loadedProfileSnapshot.revision || cvDraftState.revision || 0,
           existingUpdatedAt: loadedProfileSnapshot.updated_at || cvDraftState.updatedAt || null,
           topLevelChanges: combinedTopLevelChanges,
@@ -216,11 +210,12 @@ export default function useProfileWorkflowController(options = {}) {
     await loadProfileIntoEditor(nextProfileId);
   }, [
     buildApplicationContextDiff,
+    hasProfileChanges,
     clearCreatePreviewState,
     cvDraftState.diff,
-    cvDraftState.isDirty,
     cvDraftState.revision,
-    cvDraftState.targetProfileId,
+    cvDraftState.sourceProfileId,
+    cvDraftState.updatedAt,
     loadProfileIntoEditor,
     loadedProfileSnapshot.revision,
     loadedProfileSnapshot.updated_at,
@@ -474,14 +469,13 @@ export default function useProfileWorkflowController(options = {}) {
 
     setIsCreatingProfileEntry(true);
     setCvEntryError("");
-    clearCreatePreviewState();
     try {
       const payload = buildCreateNewEntryPayload({
         nextProfileId,
-        cvTemplateId,
-        canonicalSchemaVersion: canonicalSchemaVersion,
-        applicationContext,
-        resumeText,
+        cvTemplateId: "awesomecv",
+        canonicalSchemaVersion,
+        applicationContext: emptyApplicationContext,
+        resumeText: "",
         normalizeHexColorFn: normalizeHexColor,
         mergeProfileImageIntoDataFn: mergeProfileImageIntoData
       });
@@ -492,9 +486,10 @@ export default function useProfileWorkflowController(options = {}) {
       setDraftProfileId("");
       setNewProfileId(saved.profile_id);
       setCvTemplateId(saved.template_id || "awesomecv");
+      setResumeText("");
       setApplicationContext(contextFromProfile(saved));
       setLoadedProfileSnapshot(contextSnapshotFromProfile(saved));
-      setCvEntryError(`Created profile '${saved.profile_id}'.`);
+      handleStartCvEditor({ canonical: saved, templateId: saved.template_id || "awesomecv" });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to create profile";
       setCvEntryError(message);
@@ -503,14 +498,13 @@ export default function useProfileWorkflowController(options = {}) {
       setIsCreatingProfileEntry(false);
     }
   }, [
-    applicationContext,
     canonicalSchemaVersion,
-    clearCreatePreviewState,
     cvProfiles,
-    cvTemplateId,
+    emptyApplicationContext,
+    handleStartCvEditor,
     mergeProfileImageIntoData,
     normalizeHexColor,
-    resumeText,
+    setResumeText,
     setApplicationContext,
     setCvEntryError,
     setCvTemplateId,
@@ -520,37 +514,6 @@ export default function useProfileWorkflowController(options = {}) {
     setNewProfileId,
     setSelectedProfileId,
     upsertCvProfileInList
-  ]);
-
-  const handleBeginNewEntry = useCallback(() => {
-    clearCreatePreviewState();
-    setSelectedProfileId("");
-    setDraftProfileId("");
-    setIsDraftProfileActive(false);
-    setApplicationContext({ ...emptyApplicationContext });
-    setResumeText("");
-    setLoadedProfileSnapshot({
-      profile_id: "",
-      revision: 0,
-      updated_at: null,
-      raw_resume_text: "",
-      ...emptyApplicationContext
-    });
-    setCvTemplateId("awesomecv");
-    setNewProfileId("");
-    setCvEntryError("");
-  }, [
-    clearCreatePreviewState,
-    emptyApplicationContext,
-    setApplicationContext,
-    setCvEntryError,
-    setCvTemplateId,
-    setDraftProfileId,
-    setIsDraftProfileActive,
-    setLoadedProfileSnapshot,
-    setNewProfileId,
-    setResumeText,
-    setSelectedProfileId
   ]);
 
   const loadProfileIntoJobCvContext = useCallback(async (profileId) => {
@@ -619,7 +582,6 @@ export default function useProfileWorkflowController(options = {}) {
     handleUpdateApplicationProfileData,
     handleRemapProfileCvText,
     handleCreateNewEntry,
-    handleBeginNewEntry,
     loadProfileIntoJobCvContext
   };
 }
