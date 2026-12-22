@@ -11,6 +11,8 @@ import {
 } from "../workflow/profiles/profileContextUtils";
 import {
   buildCreateNewEntryPayload,
+  buildJobEditDraftPayload,
+  buildLineageFields,
   buildRemapProfilePayload,
   buildUpdateApplicationProfilePayload,
   resolveRemapLineageFields
@@ -56,6 +58,7 @@ export default function useProfileWorkflowController(options = {}) {
     setIsDraftProfileActive,
     setDraftProfileId,
     setCvTemplateId,
+    setCvOutputLanguage,
     setResumeText,
     setApplicationContext,
     setLoadedProfileSnapshot,
@@ -127,6 +130,7 @@ export default function useProfileWorkflowController(options = {}) {
       setSelectedProfileId(canonical.profile_id || profileId);
       setNewProfileId(canonical.profile_id || profileId);
       setCvTemplateId(nextTemplateId);
+      setCvOutputLanguage(canonical.audit?.output_language || canonical.audit?.final_template_payload?.output_language || "english");
       setResumeText(canonical.audit?.raw_resume_text || "");
       setApplicationContext(contextFromProfile(canonical));
       setLoadedProfileSnapshot(contextSnapshotFromProfile(canonical));
@@ -147,6 +151,7 @@ export default function useProfileWorkflowController(options = {}) {
     setApplicationContext,
     setCvEntryError,
     setCvTemplateId,
+    setCvOutputLanguage,
     setDraftProfileId,
     setIsDraftProfileActive,
     setLoadedProfileSnapshot,
@@ -294,6 +299,10 @@ export default function useProfileWorkflowController(options = {}) {
   ]);
 
   const handleRemapProfileCvText = useCallback(async ({ targetProfileId, allowOverwrite } = {}) => {
+    if (hasProfileChanges) {
+      setCvEntryError("Save your changes before creating a tailored copy.");
+      return;
+    }
     if (!selectedProfileId && !isDraftProfileActive) {
       setCvEntryError("Select a profile or create a new entry before tailoring.");
       return;
@@ -330,6 +339,9 @@ export default function useProfileWorkflowController(options = {}) {
           }))
         : newProfileId.trim();
       const nextProfileId = sanitizeProfileId(requestedProfileId || fallbackProfileId);
+      if (nextProfileId === selectedProfileId) {
+        throw new Error("Choose a new CV name. Tailoring must not overwrite the original.");
+      }
 
       if (!hasPersistedSelectedProfile && !(requestedProfileId || fallbackProfileId)) {
         throw new Error("Profile name is required for a new entry.");
@@ -386,6 +398,7 @@ export default function useProfileWorkflowController(options = {}) {
         normalizeHexColorFn: normalizeHexColor,
         mergeProfileImageIntoDataFn: mergeProfileImageIntoData
       });
+      payload.audit.output_language = cvOutputLanguage;
       const saved = await saveCvProfile(nextProfileId, payload);
       upsertCvProfileInList(saved);
       setSelectedProfileId(saved.profile_id);
@@ -425,6 +438,7 @@ export default function useProfileWorkflowController(options = {}) {
     }
   }, [
     activeJobAction,
+    hasProfileChanges,
     activeView,
     applicationContext,
     cvOutputLanguage,
@@ -523,12 +537,31 @@ export default function useProfileWorkflowController(options = {}) {
     try {
       const canonical = await getCvProfile(profileId);
       const nextTemplateId = canonical.template_id || "awesomecv";
-      const nextSuggestedId = buildCompanySuffixProfileId({
+      const companyId = buildCompanySuffixProfileId({
         baseId: canonical.profile_id || profileId,
         company: selectedJob.company || applicationContext.company || "company"
       });
-      setSelectedProfileId(canonical.profile_id || profileId);
+      const nextSuggestedId = cvProfiles.some((profile) => profile.profile_id === companyId)
+        ? buildNextVersionedProfileId({ profileId: companyId, existingIds: cvProfiles.map((profile) => profile.profile_id) })
+        : companyId;
+      const draft = buildJobEditDraftPayload({
+        sourceProfile: canonical,
+        nextDraftId: nextSuggestedId,
+        selectedJob,
+        applicationContext: { ...contextFromProfile(canonical), application_status: "", application_date: "" },
+        resumeText: canonical.audit?.raw_resume_text || "",
+        normalizeHexColorFn: normalizeHexColor,
+        lineageFields: buildLineageFields({
+          sourceProfile: canonical, nextProfileId: nextSuggestedId,
+          branchReason: "job-tailor", sanitizeProfileIdFn: sanitizeProfileId
+        })
+      });
+      const outputLanguage = canonical.audit?.output_language || canonical.audit?.final_template_payload?.output_language || "english";
+      setIsDraftProfileActive(true);
+      setDraftProfileId(nextSuggestedId);
+      setSelectedProfileId(nextSuggestedId);
       setCvTemplateId(nextTemplateId);
+      setCvOutputLanguage(outputLanguage);
       setResumeText(canonical.audit?.raw_resume_text || "");
       setApplicationContext({
         ...contextFromProfile(canonical),
@@ -539,15 +572,15 @@ export default function useProfileWorkflowController(options = {}) {
         job_description: selectedJob.description || "",
         job_url: selectedJob.job_url || ""
       });
-      setLoadedProfileSnapshot(contextSnapshotFromProfile(canonical));
+      setLoadedProfileSnapshot(contextSnapshotFromProfile(draft));
       setNewProfileId(nextSuggestedId);
       upsertCvProfileInList(canonical);
       setCvReview({
-        canonical,
+        canonical: draft,
         job: selectedJob,
         templateId: nextTemplateId,
         docType: "resume",
-        outputLanguage: cvOutputLanguage
+        outputLanguage
       });
       activateCvBranchReview();
     } catch (err) {
@@ -558,12 +591,16 @@ export default function useProfileWorkflowController(options = {}) {
   }, [
     activateCvBranchReview,
     applicationContext.company,
-    cvOutputLanguage,
+    cvProfiles,
+    normalizeHexColor,
     selectedJob,
     setApplicationContext,
     setCvEntryError,
     setCvReview,
     setCvTemplateId,
+    setCvOutputLanguage,
+    setDraftProfileId,
+    setIsDraftProfileActive,
     setLoadedProfileSnapshot,
     setNewProfileId,
     setResumeText,

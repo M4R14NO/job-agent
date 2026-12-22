@@ -339,6 +339,118 @@
   padding: 20px;
 }
 
+.cv-workspace-job-ai {
+  display: grid;
+  gap: 20px;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+
+.cv-workspace-job-ai :is(section, details, form, label) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cv-workspace-job-ai details:not([open]) > :not(summary) {
+  display: none;
+}
+
+.cv-workspace-job-ai :is(button, summary, input, select, textarea) {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  width: 100%;
+  padding: 8px;
+}
+
+.cv-workspace-job-ai textarea {
+  resize: vertical;
+}
+
+.cv-workspace-job-ai summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  border-radius: 10px;
+  background: var(--chakra-colors-workspace-canvas);
+  font-weight: 600;
+}
+
+.cv-workspace-job-ai summary::-webkit-details-marker {
+  display: none;
+}
+
+.cv-workspace-job-ai summary:hover {
+  background: var(--chakra-colors-workspace-subtle);
+}
+
+.cv-workspace-job-ai summary svg {
+  flex-shrink: 0;
+  color: var(--chakra-colors-workspace-muted);
+}
+
+.cv-workspace-job-ai summary span {
+  flex: 1;
+}
+
+.cv-job-chevron {
+  transition: transform 150ms ease;
+}
+
+.cv-workspace-job-ai details[open] > summary .cv-job-chevron {
+  transform: rotate(180deg);
+}
+
+.cv-workspace-job-ai details {
+  border: 1px solid var(--chakra-colors-workspace-border);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.cv-workspace-job-ai details[open] > :not(summary) {
+  margin: 4px 8px 8px;
+  width: auto;
+}
+
+.cv-workspace-job-ai :is(input, select, textarea) {
+  border: 1px solid var(--chakra-colors-workspace-border);
+  border-radius: 8px;
+  background: var(--chakra-colors-workspace-surface);
+}
+
+.cv-workspace-job-ai :is(summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--chakra-colors-workspace-accent);
+  outline-offset: 2px;
+}
+
+.cv-target-job-summary {
+  border-left: 3px solid var(--chakra-colors-workspace-accent);
+  padding: 8px 12px;
+  background: var(--chakra-colors-workspace-canvas);
+  border-radius: 0 8px 8px 0;
+}
+
+.cv-workspace-job-ai h2 {
+  font-size: 17px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cv-workspace-job-ai h2 svg {
+  color: var(--chakra-colors-workspace-accent);
+}
+
+.cv-workspace-job-ai p {
+  margin: 0;
+  color: var(--chakra-colors-workspace-muted);
+  font-size: 13px;
+}
+
 .cv-workspace-design label {
   display: grid;
   gap: 8px;

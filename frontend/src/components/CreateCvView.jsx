@@ -3,6 +3,7 @@ import CvEntry from "./CvEntry";
 import CvReview from "./CvReview";
 import CvReviewWorkspace from "./CvReviewWorkspace";
 import CvDesignControls from "./CvDesignControls";
+import CvJobAiPanel from "./CvJobAiPanel";
 import { PdfPreviewCard } from "./JobModal";
 
 export default function CreateCvView({ viewModel }) {
@@ -37,6 +38,7 @@ export default function CreateCvView({ viewModel }) {
     selectedModel,
     modelError,
     lmTimeout,
+    onLmTimeoutChange,
     onCvDraftStateChange,
     onPreviewPayloadChange,
     onCvReviewProfileSaved,
@@ -93,6 +95,22 @@ export default function CreateCvView({ viewModel }) {
       pendingPreviewSaveCount={unsyncedSaveCount}
       previewIsStale={previewIsStale}
       pdfError={pdfError}
+      jobAi={<CvJobAiPanel
+        key={cvReview?.canonical?.profile_id}
+        profileId={cvReview?.canonical?.profile_id}
+        profiles={cvProfiles}
+        applicationContext={applicationContext}
+        onApplicationContextChange={onApplicationContextChange}
+        resumeText={resumeText}
+        onResumeTextChange={onResumeTextChange}
+        selectedModel={selectedModel}
+        lmTimeout={lmTimeout}
+        onLmTimeoutChange={onLmTimeoutChange}
+        saveState={saveState}
+        onCreateTailoredCopy={onRemapProfileCvText}
+        busy={isRemappingProfileCvText || isLoadingProfile || saveState?.status === "saving"}
+        error={cvEntryError}
+      />}
       design={<CvDesignControls
         templateId={cvReview?.templateId || cvTemplateId}
         onTemplateIdChange={onTemplateIdChange}

@@ -17,7 +17,6 @@ export default function CvReviewWorkspace({
   onSwitch,
   profiles = [],
   navigationBusy = false,
-  onJobDetails,
   pdfUrl,
   isGenerating,
   isDownloading,
@@ -27,6 +26,7 @@ export default function CvReviewWorkspace({
   previewIsStale = false,
   pdfError,
   design,
+  jobAi,
   preview,
   children
 }) {
@@ -46,8 +46,9 @@ export default function CvReviewWorkspace({
   const handleTabKeyDown = (event) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    selectTab(event.key === "Home" ? "content" : event.key === "End" ? "design"
-      : editorTab === "content" ? "design" : "content", true);
+    const tabs = ["content", "design", "job-ai"];
+    selectTab(event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[2]
+      : tabs[(tabs.indexOf(editorTab) + (event.key === "ArrowRight" ? 1 : 2)) % tabs.length], true);
   };
   const hasDraft = Boolean(profileId);
   const isSaving = saveState?.status === "saving";
@@ -165,7 +166,9 @@ export default function CvReviewWorkspace({
               </select>
             </label>}
             {onNew && <button type="button" disabled={navigationBusy || saveState?.hasChanges} onClick={onNew}>New CV</button>}
-            {onJobDetails && <button type="button" onClick={onJobDetails}>Job details & AI tailoring (optional)</button>}
+            {jobAi && <button type="button" onClick={(event) => {
+              setMobilePane("edit"); selectTab("job-ai"); event.currentTarget.closest("details").open = false;
+            }}>Job &amp; AI</button>}
             {typeof children === "function" && <button type="button" onClick={(event) => {
               setAdvancedOpen(true); setMobilePane("edit"); selectTab("content"); event.currentTarget.closest("details").open = false;
             }}>CV copies & advanced settings</button>}
@@ -196,10 +199,10 @@ export default function CvReviewWorkspace({
         data-mobile-pane={mobilePane}>
         <div id={`${id}-editor`} className="cv-workspace-editor" aria-label="CV editor">
           <div className="cv-workspace-tabs" role="tablist" aria-label="CV editor tabs" onKeyDown={handleTabKeyDown}>
-            {["content", "design"].map((tab) => <button key={tab} type="button"
+            {["content", "design", "job-ai"].map((tab) => <button key={tab} type="button"
               id={`${id}-${tab}-tab`} role="tab" aria-selected={editorTab === tab}
               aria-controls={`${id}-${tab}-panel`} tabIndex={editorTab === tab ? 0 : -1}
-              onClick={() => selectTab(tab)}>{tab === "content" ? "Content" : "Design"}</button>)}
+              onClick={() => selectTab(tab)}>{tab === "content" ? "Content" : tab === "design" ? "Design" : "Job & AI"}</button>)}
           </div>
           <div id={`${id}-content-panel`} className="cv-workspace-tab-panel" role="tabpanel"
             aria-labelledby={`${id}-content-tab`} hidden={editorTab !== "content"}>
@@ -208,6 +211,10 @@ export default function CvReviewWorkspace({
           <div id={`${id}-design-panel`} className="cv-workspace-tab-panel" role="tabpanel"
             aria-labelledby={`${id}-design-tab`} hidden={editorTab !== "design"}>
             {design}
+          </div>
+          <div id={`${id}-job-ai-panel`} className="cv-workspace-tab-panel" role="tabpanel"
+            aria-labelledby={`${id}-job-ai-tab`} hidden={editorTab !== "job-ai"}>
+            {jobAi}
           </div>
         </div>
         <div

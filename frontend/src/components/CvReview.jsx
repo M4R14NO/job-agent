@@ -876,10 +876,10 @@ export default function CvReview({
   const currentSectionOrder = isHipsterTemplate
     ? [...hipsterSectionOrders.sidebar, ...hipsterSectionOrders.main]
     : sectionOrder;
-  const jobTitle = job?.title || "";
-  const jobCompany = job?.company || "";
-  const jobDescription = job?.description || "";
-  const jobUrl = job?.job_url || "";
+  const jobTitle = applicationContext?.job_title ?? job?.title ?? "";
+  const jobCompany = applicationContext?.company ?? job?.company ?? "";
+  const jobDescription = applicationContext?.job_description ?? job?.description ?? "";
+  const jobUrl = applicationContext?.job_url ?? job?.job_url ?? "";
   const hasJobContext = Boolean(jobTitle || jobCompany || jobDescription);
 
   useEffect(() => {
@@ -937,7 +937,15 @@ export default function CvReview({
     section_order: currentSectionOrder,
     section_labels: sectionLabelOverrides,
     sidebar_section_order: isHipsterTemplate ? hipsterSectionOrders.sidebar : undefined,
-    main_section_order: isHipsterTemplate ? hipsterSectionOrders.main : undefined
+    main_section_order: isHipsterTemplate ? hipsterSectionOrders.main : undefined,
+    parent_profile_id: canonical?.parent_profile_id ?? null,
+    lineage_root_profile_id: canonical?.lineage_root_profile_id ?? draftProfileId,
+    lineage_depth: canonical?.lineage_depth ?? 0,
+    branch_reason: canonical?.branch_reason ?? null,
+    audit: {
+      ...(canonical?.audit || {}),
+      output_language: outputLanguage
+    }
   };
 
   const draftDiff = buildOverwriteDiff({

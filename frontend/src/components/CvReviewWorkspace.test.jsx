@@ -49,17 +49,29 @@ describe("shared review workspace", () => {
     expect(markup).not.toContain("Rendered CV");
   });
 
-  it("opens saved CVs without source text or tailoring in the shared workspace", () => {
+  it("keeps target-job editing and protected tailoring in the shared workspace", () => {
     const markup = manage({
       cvReview: { canonical: profile, templateId: "awesomecv" },
-      saveState: { status: "saved", canSave: false }
+      applicationContext: { job_title: "AI Engineer", company: "Example", application_status: "applied" },
+      onApplicationContextChange: () => {},
+      onRemapProfileCvText: () => {},
+      resumeText: "Original CV",
+      selectedModel: "fixture-model",
+      saveState: { status: "pending", canSave: true, hasChanges: true }
     });
 
     expect(markup).toContain('aria-label="CV workspace"');
     expect(markup).toContain("Switch CV");
-    expect(markup).toContain("All changes saved");
+    expect(markup).toContain("Unsaved changes");
     expect(markup).toContain("Download PDF");
-    expect(markup).not.toContain('id="ctxJobDescription"');
+    expect(markup).toMatch(/role="tab"[^>]*>Job &amp; AI/);
+    expect(markup).toContain("AI Engineer");
+    expect(markup).toContain("Applied");
+    expect(markup).toContain('aria-label="Job description"');
+    expect(markup).toContain("Original CV text");
+    expect(markup).toContain("Advanced AI settings");
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Create tailored copy/);
+    expect(markup).not.toContain("Tailor CV with AI");
   });
 
   it("offers local zoom and fit controls only when there is a PDF", () => {
@@ -69,6 +81,16 @@ describe("shared review workspace", () => {
     expect(preview).toContain('aria-label="Zoom in"');
     expect(preview).toContain('aria-label="Zoom out"');
     expect(preview).toContain('aria-label="Fit to width"');
+  });
+
+  it("offers adding a description or choosing a saved job without a target job", () => {
+    const markup = manage({
+      cvReview: { canonical: profile, templateId: "awesomecv" },
+      onApplicationContextChange: () => {}
+    });
+    expect(markup).toContain("No job linked to this CV.");
+    expect(markup).toContain("Add job description");
+    expect(markup).toContain("Select a saved job");
   });
 
   it("renders app startup with no active CV or PDF error", () => {

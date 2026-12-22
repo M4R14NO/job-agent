@@ -145,6 +145,12 @@ export default function CvDraftWizard({
       const safeProfileId = sanitizeProfileId(newProfileId || "newbie-cv");
       const canonical = {
         ...parsed,
+        ...(branchReviewMode ? {
+          parent_profile_id: cvReview?.canonical?.parent_profile_id,
+          lineage_root_profile_id: cvReview?.canonical?.lineage_root_profile_id,
+          lineage_depth: cvReview?.canonical?.lineage_depth,
+          branch_reason: cvReview?.canonical?.branch_reason
+        } : {}),
         profile_id: parsed?.profile_id || safeProfileId,
         template_id: cvTemplateId || "awesomecv",
         audit: {
@@ -192,7 +198,9 @@ export default function CvDraftWizard({
       draftError={draftError || modelError}
       hasDraft={Boolean(cvReview)}
       branchReviewMode={branchReviewMode}
-      reviewContent={reviewContent}
+      reviewContent={typeof reviewContent === "function"
+        ? reviewContent({ onAdapt: handleGenerateDraft, adaptationDisabled: reviewActionDisabled, isAdapting: isGeneratingDraft })
+        : reviewContent}
       showResumeExample={showResumeExample}
       onToggleResumeExample={() => setShowResumeExample((prev) => !prev)}
     />

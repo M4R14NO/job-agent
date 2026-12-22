@@ -55,11 +55,11 @@ Required invariants:
   - Desktop exposes Save changes and the primary Download PDF directly; mobile exposes them and output language through the touch-accessible action menu.
   - The action menu opens the existing CV copies & advanced settings editor through controlled state, without duplicating its save/copy operations.
   - Keeps both panes mounted when switching mobile views so edits are not lost.
-  - Owns the desktop split: Content/Design editor on the left (initially 45%),
+  - Owns the desktop split: Content/Design/Job & AI editor on the left (initially 45%),
     PDF on the right (55%), excluding the 12 px separator. Pointer capture and
     Arrow Left/Right (5 percentage points; Shift: 10), Home/End (25/75) resize
     the editor without tying behavior to an app view or the legacy layout hook.
-  - Content starts selected. Both tab panels remain mounted and retain their
+  - Content starts selected. All three tab panels remain mounted and retain their
     independent scroll offsets. Arrow Left/Right and Home/End move tab focus
     without scrolling the document; switching tabs does not request a PDF.
   - Below 961 px, Edit CV/PDF preview switches replace the split; the bounded
@@ -76,6 +76,18 @@ Required invariants:
     Changes use the existing save/render payloads and explicit Update preview.
     The non-workspace PDF card also reuses these controls rather than maintaining
     a second set of template settings.
+- `frontend/src/components/CvJobAiPanel.jsx`
+  - Shared Job & AI editor in My CVs, standalone Create and W1 create/branch-review.
+    Target-job fields are controlled by the active document's application context;
+    choosing a job saved with another CV copies only its job fields, not its
+    application history or document output language.
+  - Target job and AI tailoring are separate from the independently collapsible
+    original CV text and advanced settings. Native disclosure markers are replaced
+    by Lucide icons/chevrons with Chakra buttons and workspace semantic colors.
+  - Creating a tailored copy requires saved changes and a new, unused document
+    name. It cannot overwrite the source. Branch-review delegates its exact
+    `Adapt CV to new job` action to the shared wizard; opening or switching tabs
+    never runs adaptation.
 - `frontend/src/components/PdfPreview.jsx`
   - Renders all pages with local PDF.js assets instead of relying on a browser PDF plugin. Each preview URL owns a separate render task, destroyed on replacement.
   - Zoom is relative to the available page width (100% fits). Resizing or zooming redraws the loaded PDF at display density without a new backend request.
@@ -102,8 +114,9 @@ Managed CVs render once on opening, then use explicit preview updates and manual
 saves. The 20-second and step-leave autosaves remain specific to guided creation.
 When a managed CV is open, `CvEntry` supplies the workspace through its
 `renderWorkspace` boundary instead of showing a separate My CVs header card.
-Its existing New CV dialog, library/browser, job context and tailoring controls
-remain available through the document header. Profile switches still use the
+Its existing New CV dialog and library/browser remain available through the
+document header; job context and tailoring live in the left Job & AI tab.
+Profile switches still use the
 existing save/discard confirmation. W1 navigation uses the state-machine actions;
 switch/new actions remain disabled while changes need saving.
 
@@ -191,6 +204,45 @@ switch/new actions remain disabled while changes need saving.
 - Guided Create remained manual after edits and step-leave saves. A real
   20-second autosave with an injected HTTP 503 retained edits and the prior badge
   count (4); successful Retry save advanced it to 5 without rendering a PDF.
+
+### Active-document Job & AI validation (issue #32)
+
+- Focused regression: `cd frontend && npm run test:run -- src/components/CvReviewWorkspace.test.jsx src/components/cvNewbie/CvDraftWizard.test.js src/workflow/contracts/w1CvWorkflowContract.test.js`.
+  Covers the shared Job & AI tab, protected copy action with unsaved changes,
+  no-target entry actions and the exact W1 branch-review action.
+- Full frontend regression: `cd frontend && npm run test:run` (29 tests passed).
+  Production build: `cd frontend && npm run build`; no separate typecheck
+  script exists in this JSX project.
+- Playwright ran in a fresh shared integrated-browser tab after the previous tab
+  stopped responding. Both real template PNGs loaded (natural widths 1292/1298).
+  Synthetic auth, profiles, search, AI and profile writes were intercepted in the
+  test page, without modifying existing CVs. PDF failure/retry used synthetic
+  responses and a valid synthetic PDF, not a real backend/LLM rendering test.
+- My CVs: edit job title/company/URL/description, save, switch between two CVs
+  and back, verify isolated context and persisted French/German document
+  languages. An unsaved edit disables copying; an existing name cannot be
+  overwritten. Explicit copying sent the saved context and document language,
+  produced a new lineage child, and left the original fixture byte-for-byte
+  unchanged. Unsaved profile switching retains the existing save/discard dialog.
+- Standalone Create: no target offers Add job description and Select a saved
+  job. Choosing a saved job preserves output language. Step leave saves the
+  edited description without adaptation or PDF rendering. Two failed interval
+  save attempts were exactly 20,000 ms apart, retained edits and the prior badge;
+  successful retry incremented the badge. Tab switches and edits did not render
+  a PDF; explicit retry rendered once and acknowledged included successful saves.
+- W1 Create: inherits the job-detail target, generates only on explicit action
+  and saves edited context on step leave. W1 Branch-Review opens step 5 with no
+  parse or render request. Its initial working copy gets a new unused ID and
+  source lineage, so saves cannot modify the original. Clicking the exact
+  `Adapt CV to new job` action sends one parse with the current edited context.
+- Mobile reproduction at **360 x 800** and **390 x 844** CSS px for all four
+  paths: select Job & AI, expand Job description, enter a long description,
+  click Done editing to leave the textarea, switch to PDF preview and back,
+  reopen and verify the draft. Check collapsed/open controls, then scroll to the
+  tailoring action. Visible Job & AI targets measured at least 44 x 44 px,
+  native summary markers were `none`, and no horizontal document overflow
+  occurred. These are viewport-based browser checks, not a physical-device
+  software-keyboard test.
 
 ## Profile domain
 - `frontend/src/hooks/useCvProfilesController.js`
