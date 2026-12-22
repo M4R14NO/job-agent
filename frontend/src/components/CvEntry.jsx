@@ -696,7 +696,7 @@ export default function CvEntry({
           />
         )}
         {isLoadingProfile && <p role="status">Opening CV...</p>}
-        {(isJobMode || activeProfileId) && (
+        {(isJobMode || activeProfileId) && !renderWorkspace && (
           <>
             <div className="sub-card" style={{ marginTop: 4 }} hidden={Boolean(renderWorkspace && !applicationContextOpen)}>
               <div className="sub-card-header">
@@ -928,8 +928,7 @@ export default function CvEntry({
 
       {activeProfileId && renderWorkspace?.({
         onBack: () => setProfileBrowserOpen((open) => !open),
-        onNew: () => openNewEntryDialog(),
-        onJobDetails: () => setApplicationContextOpen((open) => !open)
+        onNew: () => openNewEntryDialog()
       })}
       {profilesError && <p className="error">{profilesError}</p>}
       {cvEntryError && <p className="error">{cvEntryError}</p>}

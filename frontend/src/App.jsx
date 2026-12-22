@@ -773,6 +773,7 @@ export default function App() {
       setIsDraftProfileActive,
       setDraftProfileId,
       setCvTemplateId,
+      setCvOutputLanguage,
       setResumeText,
       setApplicationContext,
       setLoadedProfileSnapshot,
@@ -956,6 +957,7 @@ export default function App() {
   const switchActionLabel = activeJobAction === "cover" ? "Switch to CV generation" : "Switch to Cover letter";
 
   const jobSearchCreateCvWorkflowViewModel = {
+    onLmTimeoutChange: setLmTimeout,
     handleBackToResults,
     selectedJob,
     panelEyebrow,
@@ -1047,6 +1049,7 @@ export default function App() {
   };
 
   const createCvViewModel = {
+    onLmTimeoutChange: setLmTimeout,
     onBackToLibrary: () => { handleSetView("create"); setCreateMode("advanced"); },
     onStartNewCv: () => { handleSetView("create"); setCreateMode("newbie"); },
     isNewbieCreateMode,

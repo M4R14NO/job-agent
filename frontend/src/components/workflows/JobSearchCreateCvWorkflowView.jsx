@@ -4,9 +4,9 @@ import CvReview from "../CvReview";
 import CvDraftWizard from "../cvNewbie/CvDraftWizard";
 import CvReviewWorkspace from "../CvReviewWorkspace";
 import CvDesignControls from "../CvDesignControls";
+import CvJobAiPanel from "../CvJobAiPanel";
 
 export default function JobSearchCreateCvWorkflowView({ viewModel }) {
-  const [showWorkspaceJobDetails, setShowWorkspaceJobDetails] = useState(false);
   const {
     handleBackToResults,
     selectedJob,
@@ -74,6 +74,7 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
     selectedModel,
     modelError,
     lmTimeout,
+    onLmTimeoutChange,
     handleCvDraftStateChange,
     setCvPreviewPayload,
     handleCvReviewProfileSaved,
@@ -147,13 +148,13 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
       </div>
       <div className={`panel-body ${isSingleColumnLayout ? "is-single" : ""}`}>
         <>
-          {showJobCoverPanel || !showActionsPanel || showWorkspaceJobDetails ? (
+          {showJobCoverPanel || !showActionsPanel ? (
             <div className="panel-column">
               <JobDetailsCard
                 job={selectedJob}
                 descriptionHtml={descriptionHtml}
                 collapsible={showActionsPanel || Boolean(cvReview)}
-                defaultCollapsed={!showWorkspaceJobDetails && (showActionsPanel || Boolean(cvReview))}
+                defaultCollapsed={showActionsPanel || Boolean(cvReview)}
               />
             </div>
           ) : null}
@@ -196,8 +197,9 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                       lmTimeout={lmTimeout}
                       onBeforeStepLeave={onBeforeStepLeave}
                       branchReviewMode={isJobCvBranchReviewStep}
-                      reviewContent={(
+                      reviewContent={({ onAdapt, adaptationDisabled, isAdapting }) => (
                         <CvReviewWorkspace
+                          key={cvReview?.canonical?.profile_id}
                           profileId={cvReview ? cvReview.canonical?.profile_id || cvReview.initialProfileId || "Untitled CV" : ""}
                           jobTitle={applicationContext.job_title || selectedJob?.title}
                           saveState={saveState}
@@ -210,7 +212,6 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                           onSwitch={loadProfileIntoJobCvContext ? (profile) => loadProfileIntoJobCvContext(profile.profile_id) : undefined}
                           navigationBusy={isLoadingProfile || saveState?.hasChanges || saveState?.status === "saving"}
                           onNew={handleChooseCreateJobCv}
-                          onJobDetails={selectedJob ? () => setShowWorkspaceJobDetails((open) => !open) : undefined}
                           pdfUrl={pdfPreviewUrl}
                           isGenerating={isPdfGenerating}
                           isDownloading={isPdfDownloading}
@@ -219,6 +220,23 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                           pendingPreviewSaveCount={pendingPreviewSaveCount}
                           previewIsStale={previewIsStale}
                           pdfError={pdfError}
+                          jobAi={<CvJobAiPanel
+                            profileId={cvReview?.canonical?.profile_id}
+                            profiles={cvProfiles}
+                            applicationContext={applicationContext}
+                            onApplicationContextChange={handleApplicationContextChange}
+                            resumeText={resumeText}
+                            onResumeTextChange={setResumeText}
+                            selectedModel={selectedModel}
+                            lmTimeout={lmTimeout}
+                            onLmTimeoutChange={onLmTimeoutChange}
+                            saveState={saveState}
+                            onCreateTailoredCopy={handleRemapProfileCvText}
+                            onAdapt={isJobCvBranchReviewStep ? onAdapt : undefined}
+                            adaptationDisabled={adaptationDisabled}
+                            busy={isAdapting || isRemappingProfileCvText || saveState?.status === "saving"}
+                            error={cvEntryError}
+                          />}
                           design={<CvDesignControls
                             templateId={cvReview?.templateId || cvTemplateId}
                             onTemplateIdChange={handleTemplateIdChange}
