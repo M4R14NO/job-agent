@@ -887,9 +887,11 @@ export default function CvReview({
 
   useEffect(() => {
     setFocusedSection("basics");
-    setExpandedSections({ basics: true });
-    setSectionErrors({});
-  }, [resolvedInitialProfileId, templateId]);
+    if (workspaceMode) {
+      setExpandedSections({ basics: true });
+      setSectionErrors({});
+    }
+  }, [resolvedInitialProfileId, templateId, workspaceMode]);
 
   useEffect(() => {
     const key = pendingSectionFocus.current;
@@ -1475,12 +1477,13 @@ export default function CvReview({
       ref={(element) => { sectionRefs.current[key] = element; }}>
       <button type="button" className="workspace-section-toggle"
         aria-label={count === null ? title : `${title}, ${countLabel}`}
+        aria-describedby={sectionErrors[key] ? `${fieldId}-section-error-${key}` : undefined}
         aria-expanded={isOpen} aria-controls={`${fieldId}-section-${key}`}
         onClick={() => toggleExpandedSection(key)}>
         {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         <strong>{title}</strong>
         <span className="workspace-section-summary">{summary}</span>
-        {sectionErrors[key] && <span className="workspace-section-error">Check fields</span>}
+        {sectionErrors[key] && <span id={`${fieldId}-section-error-${key}`} className="workspace-section-error">Check fields</span>}
       </button>
       <div id={`${fieldId}-section-${key}`} className="workspace-section-body" hidden={!isOpen}>
         {content}
