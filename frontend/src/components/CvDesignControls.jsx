@@ -1,3 +1,5 @@
+import { Button } from "@chakra-ui/react";
+
 export default function CvDesignControls({
   templateId,
   onTemplateIdChange,
@@ -6,6 +8,10 @@ export default function CvDesignControls({
   showProfileImage,
   onShowProfileImageChange,
   hasProfileImage = true,
+  onUploadProfileImage,
+  onClearProfileImage,
+  isUploadingProfileImage,
+  imageStatus,
   hipsterHeaderAlign,
   onHipsterHeaderAlignChange,
   hipsterHeaderTitleSize,
@@ -29,14 +35,30 @@ export default function CvDesignControls({
         <input type="color" aria-label="Theme color" value={themeColor || "#496E8C"} disabled={disabled}
           onChange={(event) => onThemeColorChange(event.target.value)} />
       </label>}
-      {supported && onShowProfileImageChange && <label>Photo
-        <button type="button" className="secondary" role="switch" aria-label="Show profile image"
+      {supported && onShowProfileImageChange && <div className="cv-photo-controls">
+        <Button variant="ghost" className="cv-photo-switch" role="switch" aria-label="Show profile image"
           aria-checked={hasProfileImage && showProfileImage !== false} disabled={disabled || !hasProfileImage}
           onClick={() => onShowProfileImageChange(showProfileImage === false)}>
-          {hasProfileImage && showProfileImage !== false ? "Photo shown" : "Photo hidden"}
-        </button>
-        {!hasProfileImage && <span className="helper">Upload a profile image in Content to enable this setting.</span>}
-      </label>}
+          <span className="cv-photo-switch-track" aria-hidden="true"><span /></span>
+          Show photo in CV
+        </Button>
+        {!hasProfileImage && <span className="helper">Upload a photo to enable this setting.</span>}
+      </div>}
+      {supported && onUploadProfileImage && <div className="cv-photo-controls">
+        <label>Profile image
+          <input type="file" aria-label="Upload profile image" accept="image/png,image/jpeg,image/webp"
+            disabled={disabled || isUploadingProfileImage}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) onUploadProfileImage(file);
+            }} />
+        </label>
+        {isUploadingProfileImage && <p role="status">Uploading photo...</p>}
+        {hasProfileImage && onClearProfileImage && <Button variant="outline"
+          disabled={disabled || isUploadingProfileImage} onClick={onClearProfileImage}>Remove photo</Button>}
+        {imageStatus && <p role="status">{imageStatus}</p>}
+      </div>}
       {templateId === "hipstercv" && <>
         {onHipsterHeaderAlignChange && <label>Text align
           <select aria-label="Text align" value={hipsterHeaderAlign || "right"} disabled={disabled}

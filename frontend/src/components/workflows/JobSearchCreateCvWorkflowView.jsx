@@ -246,6 +246,10 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                             showProfileImage={applicationContext.show_profile_image !== false}
                             onShowProfileImageChange={handleShowProfileImageChange}
                             hasProfileImage={Boolean(applicationContext.profile_image)}
+                            onUploadProfileImage={handleUploadProfileImage}
+                            onClearProfileImage={handleClearProfileImage}
+                            isUploadingProfileImage={isUploadingProfileImage}
+                            imageStatus={cvEntryError}
                             hipsterHeaderAlign={applicationContext.header_text_align}
                             onHipsterHeaderAlignChange={handleHipsterHeaderAlignChange}
                             hipsterHeaderTitleSize={applicationContext.header_title_size}

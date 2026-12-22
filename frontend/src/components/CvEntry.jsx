@@ -632,8 +632,8 @@ export default function CvEntry({
   }
 
   return (
-    <div className={`cv-entry${isJobMode ? " is-job-mode" : ""}${activeProfileId && renderWorkspace ? " has-workspace" : ""}`}>
-      {!isJobMode && !(activeProfileId && renderWorkspace) ? (
+    <div className={`cv-entry${isJobMode ? " is-job-mode" : ""}${activeProfileId && renderWorkspace && !profileBrowserOpen ? " has-workspace" : ""}`}>
+      {!isJobMode && (!(activeProfileId && renderWorkspace) || profileBrowserOpen) ? (
         <div className="cv-library-header">
           <h2>My CVs</h2>
           {activeProfileId && (
@@ -926,10 +926,12 @@ export default function CvEntry({
         )}
       </div>
 
-      {activeProfileId && renderWorkspace?.({
-        onBack: () => setProfileBrowserOpen((open) => !open),
-        onNew: () => openNewEntryDialog()
-      })}
+      {activeProfileId && renderWorkspace && <div hidden={profileBrowserOpen}>
+        {renderWorkspace({
+          onBack: () => setProfileBrowserOpen(true),
+          onNew: () => openNewEntryDialog()
+        })}
+      </div>}
       {profilesError && <p className="error">{profilesError}</p>}
       {cvEntryError && <p className="error">{cvEntryError}</p>}
       {importError ? <p className="error">{importError}</p> : null}

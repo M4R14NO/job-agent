@@ -120,6 +120,10 @@ export default function CreateCvView({ viewModel }) {
         showProfileImage={applicationContext.show_profile_image !== false}
         onShowProfileImageChange={onShowProfileImageChange}
         hasProfileImage={Boolean(applicationContext.profile_image)}
+        onUploadProfileImage={onUploadProfileImage}
+        onClearProfileImage={onClearProfileImage}
+        isUploadingProfileImage={isUploadingProfileImage}
+        imageStatus={cvEntryError}
         hipsterHeaderAlign={applicationContext.header_text_align}
         onHipsterHeaderAlignChange={onHipsterHeaderAlignChange}
         hipsterHeaderTitleSize={applicationContext.header_title_size}

@@ -7,6 +7,33 @@
   min-width: 0;
 }
 
+.app-main:has(.cv-entry.has-workspace),
+.app-main:has(.cv-newbie-flow.is-review .cv-workspace) {
+  padding: 0;
+  gap: 0;
+  align-content: start;
+}
+
+.panel-page:has(.cv-newbie-flow.is-review .cv-workspace) > .panel-topbar-shell {
+  display: none;
+}
+
+.panel-page:has(.cv-newbie-flow.is-review .cv-workspace) :is(.panel-body, .cv-flow-choice-card) {
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.cv-workspace {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--workspace-top, 0px));
+  border-radius: 0;
+  overflow: hidden;
+}
+
 .cv-entry.has-workspace:not(.is-job-mode) {
   padding: 0;
   border: 0;
@@ -47,6 +74,7 @@
   height: 56px;
   padding: 6px 12px;
   border-bottom: 1px solid var(--chakra-colors-workspace-border);
+  flex-shrink: 0;
 }
 
 .cv-workspace-identity {
@@ -196,15 +224,17 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
-  padding: 6px;
+  gap: 8px;
+  padding: 0 6px;
+  min-height: 56px;
   border-bottom: 1px solid var(--chakra-colors-workspace-border);
   background: var(--chakra-colors-workspace-canvas);
 }
 
 .pdf-local-update {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -273,7 +303,8 @@
 .cv-workspace-body {
   display: grid;
   grid-template-columns: minmax(0, var(--workspace-editor-ratio)) 12px minmax(0, var(--workspace-preview-ratio));
-  height: clamp(480px, calc(100dvh - 330px), 900px);
+  flex: 1;
+  min-height: 0;
   min-width: 0;
 }
 
@@ -310,7 +341,8 @@
   display: flex;
   flex-shrink: 0;
   gap: 8px;
-  padding: 6px 16px;
+  padding: 0 12px;
+  min-height: 56px;
   border-bottom: 1px solid var(--chakra-colors-workspace-border);
 }
 
@@ -457,6 +489,42 @@
   min-width: 0;
 }
 
+.cv-photo-controls {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cv-photo-switch {
+  justify-content: flex-start;
+}
+
+.cv-photo-switch-track {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 24px;
+  border-radius: 12px;
+  padding: 3px;
+  background: var(--chakra-colors-workspace-muted);
+}
+
+.cv-photo-switch-track > span {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--chakra-colors-workspace-surface);
+}
+
+.cv-photo-switch[aria-checked="true"] .cv-photo-switch-track {
+  background: var(--chakra-colors-workspace-accent);
+}
+
+.cv-photo-switch[aria-checked="true"] .cv-photo-switch-track > span {
+  transform: translateX(16px);
+}
+
 .cv-workspace-design :is(input, select) {
   width: 100%;
   min-height: 44px;
@@ -464,7 +532,7 @@
 }
 
 .cv-workspace .panel-card {
-  padding: 20px;
+  padding: 12px;
   box-shadow: none;
   border: 0;
   border-radius: 0;
@@ -500,8 +568,8 @@
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   min-width: 0;
-  border: 1px solid var(--chakra-colors-workspace-border);
-  border-radius: 8px;
+  border: 0;
+  border-radius: 0;
 }
 
 .pdf-preview-viewer {
@@ -567,6 +635,29 @@
   background: var(--chakra-colors-workspace-surface);
 }
 
+.cv-workspace .section-card {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+.cv-workspace .section-header {
+  padding: 0;
+}
+
+.cv-workspace .cv-step-content {
+  gap: 12px;
+}
+
+.cv-workspace .section-header .helper {
+  display: none;
+}
+
+.cv-workspace .cv-rewrite-card,
+.cv-workspace .save-profile-card {
+  margin: 0;
+}
+
 .cv-workspace .preview-card {
   padding: 16px;
 }
@@ -591,12 +682,14 @@
   border-color: var(--chakra-colors-workspace-border);
   font: inherit;
   font-size: 14px;
+  min-height: 44px;
+  min-width: 0;
 }
 
 .cv-workspace .workspace-section-picker {
   display: grid;
   gap: 6px;
-  margin-bottom: 16px;
+  margin-bottom: 0;
 }
 
 .cv-workspace .workspace-section-picker label {
@@ -640,11 +733,15 @@
   display: none;
 }
 
+.cv-review-menu-action {
+  display: none;
+}
+
 @media (max-width: 960px) {
   .cv-workspace-mobile-switch {
     display: flex;
     gap: 8px;
-    padding: 12px 16px;
+    padding: 4px 8px;
     border-bottom: 1px solid var(--chakra-colors-workspace-border);
   }
 
@@ -655,7 +752,7 @@
   .cv-workspace-body {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    height: max(420px, calc(100dvh - 240px));
+    height: auto;
   }
 
   .cv-workspace-divider,
@@ -665,7 +762,7 @@
   }
 
   .cv-workspace .panel-card {
-    padding: 16px;
+    padding: 12px;
   }
 
   .cv-workspace-actions,
@@ -688,6 +785,20 @@
   .cv-workspace :is(button, select) {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  .cv-workspace .field-visibility-btn {
+    width: 44px;
+  }
+
+  .pdf-local-update {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .pdf-local-toolbar {
+    padding-block: 4px;
   }
 
 }
@@ -727,13 +838,13 @@
 }
 
 .cv-workspace-toolbar.has-wizard {
-  height: auto;
+  height: 56px;
   min-height: 56px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .has-wizard .cv-document-switch {
-  flex-basis: 120px;
+  flex-basis: 0;
 }
 
 .cv-review-generation,
@@ -743,6 +854,26 @@
   padding: 6px 12px;
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+.cv-review-guidance {
+  display: none;
+}
+
+.cv-workspace :is(.cv-review-generation, .cv-review-generation-error, .cv-workspace-error) {
+  flex-shrink: 0;
+  max-height: 20dvh;
+  overflow: auto;
+}
+
+.cv-step-card-header > .cv-review-navigation {
+  margin-right: auto;
+}
+
+.cv-step-card-header .cv-step-header-note {
+  order: 3;
+  flex-basis: 100%;
+  max-width: none;
 }
 
 .cv-review-generation {
@@ -769,22 +900,24 @@
 
 @media (max-width: 960px) {
   .has-wizard .cv-review-navigation {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     gap: 2px;
   }
 
   .has-wizard .cv-document-switch {
-    order: 1;
-    flex: 1 1 140px;
+    flex: 1;
   }
 
   .has-wizard .cv-workspace-save-state {
-    order: 2;
+    display: none;
   }
 
   .has-wizard .cv-review-ai-action {
-    order: 3;
-    flex-basis: 100%;
+    display: none;
+  }
+
+  .cv-review-menu-action {
+    display: block;
   }
 
   .cv-review-ai-action button {

@@ -1,9 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { ChakraProvider } from "@chakra-ui/react";
+import { system } from "../../theme";
 import CreateCvView from "../CreateCvView";
 import JobSearchCreateCvWorkflowView from "../workflows/JobSearchCreateCvWorkflowView";
 import CvDraftWizard, { buildParseCvCanonicalPayload } from "./CvDraftWizard";
+
+const render = (element) => renderToStaticMarkup(createElement(ChakraProvider, { value: system }, element));
 
 describe("buildParseCvCanonicalPayload", () => {
   it("keeps job context optional when fields are empty", () => {
@@ -52,7 +56,7 @@ describe("buildParseCvCanonicalPayload", () => {
 
 describe("CV wizard model availability", () => {
   it.each([false, true])("shows a model error in review (branch mode: %s)", (branchReviewMode) => {
-    const markup = renderToStaticMarkup(createElement(CvDraftWizard, {
+    const markup = render(createElement(CvDraftWizard, {
       initialStep: "review",
       resumeText: "Example CV",
       selectedModel: "",
@@ -67,20 +71,20 @@ describe("CV wizard model availability", () => {
   });
 
   it.each([false, true])("enables the AI action with a configured model (branch mode: %s)", (branchReviewMode) => {
-    const markup = renderToStaticMarkup(createElement(CvDraftWizard, {
+    const markup = render(createElement(CvDraftWizard, {
       initialStep: "review",
       resumeText: "Example CV",
       selectedModel: "gemma-4-31B-it",
       branchReviewMode,
     }));
 
-    const action = markup.match(/<button[^>]*class="primary cv-step-next"[^>]*>/);
+    const action = markup.match(/<button[^>]*class="[^"]*primary cv-step-next[^"]*"[^>]*>/);
     expect(action).not.toBeNull();
     expect(action[0]).not.toContain("disabled");
   });
 
   it("renders the standalone create flow without a model selector", () => {
-    const markup = renderToStaticMarkup(createElement(CreateCvView, {
+    const markup = render(createElement(CreateCvView, {
       viewModel: {
         isNewbieCreateMode: true,
         resumeText: "Example CV",
@@ -95,7 +99,7 @@ describe("CV wizard model availability", () => {
   });
 
   it.each([false, true])("renders the W1 wizard (branch review: %s)", (branchReviewMode) => {
-    const markup = renderToStaticMarkup(createElement(JobSearchCreateCvWorkflowView, {
+    const markup = render(createElement(JobSearchCreateCvWorkflowView, {
       viewModel: {
         selectedJob: { title: "Engineer", company: "Example" },
         showActionsPanel: true,

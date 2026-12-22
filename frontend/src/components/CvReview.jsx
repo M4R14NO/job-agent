@@ -2557,7 +2557,7 @@ export default function CvReview({
       helper: "Edit the details shown in the CV header. Use the eye icon to hide optional fields.",
       content: (
         <div className="personal-fields-grid">
-          {(templateId === "awesomecv" || templateId === "hipstercv")
+          {!workspaceMode && (templateId === "awesomecv" || templateId === "hipstercv")
             && typeof onUploadProfileImage === "function" && (
             <div className="personal-field-row is-full-width">
               <label className="label">Profile image</label>
@@ -3364,12 +3364,12 @@ export default function CvReview({
 
   return (
     <div className={`panel-card cv-editor${readOnly ? " is-readonly" : ""}`}>
-      <div className="panel-header">
+      {!workspaceMode && <div className="panel-header">
         <div>
           <p className="eyebrow">CV editor</p>
-          <h2>{workspaceMode ? "Content" : "Edit & preview"}</h2>
+          <h2>Edit &amp; preview</h2>
         </div>
-      </div>
+      </div>}
 
       {readOnly ? (
         <div className="cv-readonly-note">
