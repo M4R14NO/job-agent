@@ -8,11 +8,56 @@ import CreateCvView from "./CreateCvView";
 import JobSearchCreateCvWorkflowView from "./workflows/JobSearchCreateCvWorkflowView";
 import CvDraftWizard from "./cvNewbie/CvDraftWizard";
 import CvNewbieFlow from "./cvNewbie/CvNewbieFlow";
+import CvReview from "./CvReview";
 
 const render = (element) => renderToStaticMarkup(<ChakraProvider value={system}>{element}</ChakraProvider>);
 const workspace = (props) => render(<CvReviewWorkspace profileId="example-cv" onSave={() => {}} {...props} />);
 
 describe("shared review workspace", () => {
+  it("offers compact section navigation and counts before mapping is ready", () => {
+    const markup = render(<CvReview workspaceMode templateId="awesomecv" canonical={{
+      profile_id: "compact-cv",
+      data: {
+        first_name: "Alex", last_name: "Rivers",
+        experience: [{ title: "Engineer" }, { title: "Lead" }],
+        education: [{ degree: "MSc" }]
+      }
+    }} />);
+    expect(markup).toContain('aria-label="Jump to section"');
+    expect(markup).toContain("Collapse all");
+    expect(markup).toMatch(/aria-label="Experience, 2 entries"[^>]*aria-expanded="false"/);
+    expect(markup).toContain("Alex Rivers");
+    expect(markup).toContain('aria-controls=');
+    expect(markup).toContain('class="workspace-section-body" hidden=""');
+    expect(markup).toContain('value="Engineer"');
+    expect(markup).toContain('value="Lead"');
+    expect(markup).not.toContain("Preparing editable sections...");
+  });
+  it("keeps optional contact values mounted behind a closed Additional details disclosure", () => {
+    const markup = render(<CvReview workspaceMode templateId="awesomecv" canonical={{
+      profile_id: "compact-cv",
+      data: { first_name: "Alex", phone: "+49 123", location: "Berlin" }
+    }} />);
+    const details = markup.slice(markup.indexOf('<details class="personal-additional-details'), markup.indexOf("</details>"));
+    expect(details).toContain("Additional details");
+    expect(details).not.toContain('open=""');
+    expect(details).toContain('value="+49 123"');
+    expect(details).toContain('value="Berlin"');
+    expect(details).not.toContain('disabled=""');
+  });
+  it("includes both HipsterCV columns in the compact section navigation", () => {
+    const markup = render(<CvReview workspaceMode templateId="hipstercv" canonical={{
+      profile_id: "compact-hipster",
+      sidebar_section_order: ["languages", "summary"],
+      main_section_order: ["education", "experience"],
+      data: { languages: [{ name: "English" }], education: [{ degree: "MSc" }] }
+    }} />);
+    expect(markup).toContain('<option value="contact">Contact heading</option>');
+    expect(markup).toContain('aria-label="Languages, 1 entry"');
+    expect(markup).toContain('aria-label="Education, 1 entry"');
+    expect(markup).toContain('value="English"');
+    expect(markup).toContain('value="MSc"');
+  });
   it("uses the same compact step navigation before generation and when returning to CV text", () => {
     const markup = render(<CvNewbieFlow
       step="resume"
