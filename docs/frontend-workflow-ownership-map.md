@@ -74,6 +74,8 @@ Required invariants:
     Both current templates support color/photo; only HipsterCV supports header
     alignment and title/subtitle sizes. Uploading the photo remains in Content.
     Changes use the existing save/render payloads and explicit Update preview.
+    The non-workspace PDF card also reuses these controls rather than maintaining
+    a second set of template settings.
 - `frontend/src/components/PdfPreview.jsx`
   - Renders all pages with local PDF.js assets instead of relying on a browser PDF plugin. Each preview URL owns a separate render task, destroyed on replacement.
   - Zoom is relative to the available page width (100% fits). Resizing or zooming redraws the loaded PDF at display density without a new backend request.

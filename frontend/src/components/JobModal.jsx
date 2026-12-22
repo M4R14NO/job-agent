@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { generateCoverLetter, parseCvCanonical } from "../api/llm";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 import PdfPreview from "./PdfPreview";
+import CvDesignControls from "./CvDesignControls";
 
 const RERANK_REASON_EXPLANATIONS = {
   rag: "Strong alignment with retrieval-augmented generation experience and related tooling.",
@@ -224,9 +225,6 @@ export function PdfPreviewCard({
     }
   };
 
-  const canToggleProfileImage = Boolean(hasProfileImage);
-  const isProfileImageVisible = canToggleProfileImage && showProfileImage !== false;
-
   return (
     <div className={`panel-card pdf-preview-card${disabled ? " is-disabled" : ""}`}>
       {!workspaceMode && <div className="panel-header">
@@ -235,61 +233,25 @@ export function PdfPreviewCard({
           <h2>Rendered CV</h2>
         </div>
         <div className="pdf-preview-actions">
-          <div className="pdf-preview-controls-row">
-            {onTemplateIdChange && (
-              <div className="pdf-preview-template-control">
-                <span className="pdf-preview-template-label">Switch template</span>
-                <select
-                  id="pdf-preview-template-select"
-                  className="pdf-preview-template-select"
-                  value={templateId}
-                  onChange={(event) => onTemplateIdChange(event.target.value)}
-                  aria-label="Template"
-                  disabled={disabled}
-                  onKeyDown={workspaceMode ? undefined : handleTemplateKeyDown}
-                >
-                  <option value="awesomecv">AwesomeCV</option>
-                  <option value="hipstercv">HipsterCV</option>
-                </select>
-              </div>
-            )}
-            {onThemeColorChange && (
-              <div className="pdf-preview-template-control">
-                <span className="pdf-preview-template-label">Color</span>
-                <div className="pdf-preview-theme-color-row">
-                  <input
-                    id="pdf-preview-theme-color"
-                    className="pdf-preview-theme-color-input"
-                    type="color"
-                    value={themeColor || "#496E8C"}
-                    onChange={(event) => onThemeColorChange(event.target.value)}
-                    disabled={disabled || isGenerating}
-                    aria-label="Theme color"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
+          <CvDesignControls
+            templateId={templateId}
+            onTemplateIdChange={onTemplateIdChange}
+            themeColor={themeColor}
+            onThemeColorChange={onThemeColorChange}
+            showProfileImage={showProfileImage}
+            onShowProfileImageChange={onShowProfileImageChange}
+            hasProfileImage={hasProfileImage}
+            hipsterHeaderAlign={hipsterHeaderAlign}
+            onHipsterHeaderAlignChange={onHipsterHeaderAlignChange}
+            hipsterHeaderTitleSize={hipsterHeaderTitleSize}
+            onHipsterHeaderTitleSizeChange={onHipsterHeaderTitleSizeChange}
+            hipsterHeaderSubtitleSize={hipsterHeaderSubtitleSize}
+            onHipsterHeaderSubtitleSizeChange={onHipsterHeaderSubtitleSizeChange}
+            disabled={disabled || isGenerating}
+            onTemplateKeyDown={handleTemplateKeyDown}
+          />
           <div className="pdf-preview-button-row">
-            {onShowProfileImageChange && (
-              <div className="pdf-preview-switch-control">
-                <span className="pdf-preview-template-label">Image</span>
-                <button
-                  id="pdf-preview-show-image-toggle"
-                  type="button"
-                  className={`pdf-preview-switch${isProfileImageVisible ? " is-on" : ""}`}
-                  role="switch"
-                  aria-checked={isProfileImageVisible}
-                  aria-label="Show profile image"
-                  onClick={() => onShowProfileImageChange(showProfileImage === false)}
-                  disabled={disabled || isGenerating || !canToggleProfileImage}
-                  title={!canToggleProfileImage ? "Upload a profile image to enable this toggle." : "Show profile image"}
-                >
-                  <span className="pdf-preview-switch-thumb" />
-                </button>
-              </div>
-            )}
-            {!workspaceMode ? <><button
+            <button
               id="pdf-update-preview-button"
               type="button"
               className="secondary btn-sm pdf-icon-only-button pdf-update-button"
@@ -314,52 +276,8 @@ export function PdfPreviewCard({
               title={disabled ? disabledReason : (!pdfUrl ? "Render a preview first" : (isDownloading ? "Downloading PDF" : "Save PDF"))}
             >
               <Download size={14} />
-            </button></> : null}
+            </button>
           </div>
-          {templateId === "hipstercv" && (
-            <div className="pdf-preview-hipster-controls-row">
-              <div className="pdf-preview-template-control">
-                <span className="pdf-preview-template-label">Text align</span>
-                <select
-                  className="pdf-preview-template-select"
-                  value={hipsterHeaderAlign || "right"}
-                  onChange={(event) => onHipsterHeaderAlignChange?.(event.target.value)}
-                  disabled={disabled || isGenerating}
-                >
-                  <option value="left">Left</option>
-                  <option value="center">Center</option>
-                  <option value="right">Right</option>
-                </select>
-              </div>
-              <div className="pdf-preview-template-control">
-                <span className="pdf-preview-template-label">Title size</span>
-                <select
-                  className="pdf-preview-template-select"
-                  value={hipsterHeaderTitleSize || "Huge"}
-                  onChange={(event) => onHipsterHeaderTitleSizeChange?.(event.target.value)}
-                  disabled={disabled || isGenerating}
-                >
-                  <option value="Large">Large</option>
-                  <option value="LARGE">LARGE</option>
-                  <option value="huge">huge</option>
-                  <option value="Huge">Huge</option>
-                </select>
-              </div>
-              <div className="pdf-preview-template-control">
-                <span className="pdf-preview-template-label">Subtitle size</span>
-                <select
-                  className="pdf-preview-template-select"
-                  value={hipsterHeaderSubtitleSize || "Large"}
-                  onChange={(event) => onHipsterHeaderSubtitleSizeChange?.(event.target.value)}
-                  disabled={disabled || isGenerating}
-                >
-                  <option value="normalsize">Normal</option>
-                  <option value="large">large</option>
-                  <option value="Large">Large</option>
-                </select>
-              </div>
-            </div>
-          )}
         </div>
       </div>}
       <div className="pdf-preview-container">

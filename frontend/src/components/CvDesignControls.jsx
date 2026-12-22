@@ -12,13 +12,14 @@ export default function CvDesignControls({
   onHipsterHeaderTitleSizeChange,
   hipsterHeaderSubtitleSize,
   onHipsterHeaderSubtitleSizeChange,
-  disabled = false
+  disabled = false,
+  onTemplateKeyDown
 }) {
   const supported = templateId === "awesomecv" || templateId === "hipstercv";
   return (
     <div className="cv-workspace-design">
       {onTemplateIdChange && <label>Template
-        <select aria-label="Template" value={templateId} disabled={disabled}
+        <select aria-label="Template" value={templateId} disabled={disabled} onKeyDown={onTemplateKeyDown}
           onChange={(event) => onTemplateIdChange(event.target.value)}>
           <option value="awesomecv">AwesomeCV</option>
           <option value="hipstercv">HipsterCV</option>
