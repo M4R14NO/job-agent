@@ -28,6 +28,7 @@ export default function CvReviewWorkspace({
   design,
   jobAi,
   preview,
+  wizardHeader,
   children
 }) {
   const [mobilePane, setMobilePane] = useState("edit");
@@ -92,17 +93,21 @@ export default function CvReviewWorkspace({
   if (!hasDraft) {
     return (
       <section className="cv-workspace-empty" aria-label="CV workspace">
+        {wizardHeader && <header className="cv-review-fallback-header">
+          {wizardHeader.navigation}{wizardHeader.action}{wizardHeader.status}
+        </header>}
         <FileText size={32} aria-hidden="true" />
         <h2>Ready to create your CV</h2>
-        <p>Generate a draft above to start editing. You can then review each section and download your PDF.</p>
+        <p>Generate a draft to start editing. You can then review each section and download your PDF.</p>
       </section>
     );
   }
 
   return (
     <section className="cv-workspace" aria-label="CV workspace">
-      <header className="cv-workspace-toolbar">
-        {onBack && <Button variant="ghost" size="sm" onClick={onBack} aria-label={backLabel} className="cv-document-back">
+      <header className={`cv-workspace-toolbar${wizardHeader ? " has-wizard" : ""}`}>
+        {wizardHeader?.navigation}
+        {onBack && !wizardHeader && <Button variant="ghost" size="sm" onClick={onBack} aria-label={backLabel} className="cv-document-back">
           <ArrowLeft size={16} /><span>{backLabel}</span>
         </Button>}
         <details name={`${id}-document-menu`} className="cv-document-switch cv-document-menu">
@@ -150,10 +155,12 @@ export default function CvReviewWorkspace({
             <Download size={16} /> Download PDF
           </Button>
         </div>
+        {wizardHeader && <div className="cv-review-ai-action">{wizardHeader.action}</div>}
         <details name={`${id}-document-menu`} className="cv-document-menu cv-document-overflow">
           <summary aria-label="CV actions"><MoreHorizontal size={20} /></summary>
           <div className="cv-document-popover">
             <strong className="cv-document-full-name">{profileId}</strong>
+            {wizardHeader && onBack && <button type="button" onClick={onBack}>{backLabel}</button>}
             <button type="button" disabled={!onSave || !saveState?.canSave || isSaving} onClick={onSave}>
               {isSaving ? "Saving changes..." : saveState?.status === "error" ? "Retry save" : "Save changes"}
             </button>
@@ -175,6 +182,7 @@ export default function CvReviewWorkspace({
           </div>
         </details>
       </header>
+      {wizardHeader?.status}
       {saveState?.error ? (
         <p className="cv-workspace-error" role="alert">{saveState.error} Your changes remain in this editor. Retry saving before leaving.</p>
       ) : null}

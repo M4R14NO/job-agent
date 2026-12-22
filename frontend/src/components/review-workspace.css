@@ -700,3 +700,96 @@
 .cv-workspace-preview {
   container-type: inline-size;
 }
+
+.cv-review-navigation,
+.cv-review-fallback-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cv-review-navigation {
+  flex-shrink: 0;
+  position: relative;
+}
+
+.cv-review-step-menu {
+  position: static;
+}
+
+.cv-review-navigation button,
+.cv-review-fallback-header button,
+.cv-review-ai-action button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.cv-workspace-toolbar.has-wizard {
+  height: auto;
+  min-height: 56px;
+  flex-wrap: wrap;
+}
+
+.has-wizard .cv-document-switch {
+  flex-basis: 120px;
+}
+
+.cv-review-generation,
+.cv-review-generation-error,
+.cv-review-guidance {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.cv-review-generation {
+  display: grid;
+  gap: 4px;
+  flex-basis: 100%;
+}
+
+.cv-review-generation .cv-review-progress-track {
+  height: 3px;
+}
+
+.cv-review-generation-error {
+  color: var(--chakra-colors-workspace-danger);
+}
+
+.cv-review-guidance {
+  color: var(--chakra-colors-workspace-muted);
+}
+
+.cv-newbie-flow.is-review .cv-step-content {
+  padding: 0;
+}
+
+@media (max-width: 960px) {
+  .has-wizard .cv-review-navigation {
+    flex: 1 1 auto;
+    gap: 2px;
+  }
+
+  .has-wizard .cv-document-switch {
+    order: 1;
+    flex: 1 1 140px;
+  }
+
+  .has-wizard .cv-workspace-save-state {
+    order: 2;
+  }
+
+  .has-wizard .cv-review-ai-action {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .cv-review-ai-action button {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+}

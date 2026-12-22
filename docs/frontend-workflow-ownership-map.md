@@ -66,6 +66,14 @@ Required invariants:
     editor and PDF scrollers stay mounted across view changes and rotation.
   - The shared wizard also keeps review mounted while other steps are visible, preventing stale remounts during step-leave autosaves.
   - The wizard keeps the selected step visible when its horizontal stepper resizes.
+  - Steps 1-4 retain their stepper. Step 5 supplies `wizardHeader` navigation,
+    AI action and status through the existing review render boundary to the
+    document header. Back and the native disclosure jump menu call the wizard's
+    existing transitions (including step-leave autosave); the review editor stays
+    mounted. Library/results navigation remains in the document action menu.
+  - Generation shows a slim indeterminate status strip below the document toolbar,
+    removed on completion. Failures use an alert beside the existing retryable AI
+    action. Branch-review never starts generation on entry.
 - `frontend/src/components/review-workspace.css`
   - Scoped workspace layout and styling; the desktop editor scrolls independently of the PDF.
 - `frontend/src/components/CvDesignControls.jsx`
@@ -119,6 +127,40 @@ document header; job context and tailoring live in the left Job & AI tab.
 Profile switches still use the
 existing save/discard confirmation. W1 navigation uses the state-machine actions;
 switch/new actions remain disabled while changes need saving.
+
+### Compact wizard review validation (issue #33)
+
+- Focused regression:
+  `cd frontend && npm run test:run -- src/components/CvReviewWorkspace.test.jsx src/components/cvNewbie/CvDraftWizard.test.js`.
+  Covers document-header navigation instead of five step cards, generation
+  status/removal and retryable errors, mounted review content, model availability
+  and W1 branch-review's explicit action.
+- Full frontend regression: `cd frontend && npm run test:run`.
+- Production build: `cd frontend && npm run build`; no separate typecheck script
+  exists for this JSX project.
+- Shared-browser Playwright checks use synthetic API responses, including the
+  mapping endpoint's `{ payload: ... }` response and a minimal valid PDF. No saved
+  user profiles are written.
+- At **360 x 800** and **390 x 844 CSS pixels**, both standalone review and W1
+  branch-review: open the step disclosure by touch, select CV text, return to
+  review, touch Back and return with Next. Source text and editor edits remain.
+  Open CV actions and verify Download PDF is reachable despite the long document
+  name. Back, summary and menu entries measure at least 44 x 44 pixels; the AI
+  action measures 44 pixels high. Neither the open step menu nor the page exceeds
+  the viewport width. The step popover is anchored to the navigation group,
+  avoiding overflow from the summary's inline offset.
+- Screenshots inspected for the open mobile menu, long-name review, W1 generation
+  status and desktop W1 create/editor. The progress track measures 3 pixels high;
+  it disappears after success and failure. A failed adaptation exposes an alert
+  and the exact `Adapt CV to new job` retry action; retry succeeds.
+- My CVs opens the existing document workspace without a wizard stepper. W1
+  Create follows the same wizard and reaches the editor after generation/save.
+  W1 Branch-Review opens directly in step 5 with zero parse calls on entry.
+- Autosave checks: step-leave failure leaves the badge unchanged (3 -> 3);
+  successful step leave increments it (3 -> 4); a subsequent edit is saved by
+  the 20-second interval (4 -> 5). No automatic PDF request accompanies edits.
+  With a valid mapping, explicit Update preview renders the PDF and enables
+  Download PDF; generation retains its existing one-time preview behavior.
 
 ### Document-header validation (issue #29)
 

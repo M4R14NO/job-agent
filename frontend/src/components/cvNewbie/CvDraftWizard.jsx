@@ -199,7 +199,7 @@ export default function CvDraftWizard({
       hasDraft={Boolean(cvReview)}
       branchReviewMode={branchReviewMode}
       reviewContent={typeof reviewContent === "function"
-        ? reviewContent({ onAdapt: handleGenerateDraft, adaptationDisabled: reviewActionDisabled, isAdapting: isGeneratingDraft })
+        ? ({ wizardHeader }) => reviewContent({ wizardHeader, onAdapt: handleGenerateDraft, adaptationDisabled: reviewActionDisabled, isAdapting: isGeneratingDraft })
         : reviewContent}
       showResumeExample={showResumeExample}
       onToggleResumeExample={() => setShowResumeExample((prev) => !prev)}

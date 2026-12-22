@@ -74,6 +74,7 @@ export default function CreateCvView({ viewModel }) {
   } = viewModel;
   const workspace = (navigation = {}) => (
     <CvReviewWorkspace
+      wizardHeader={navigation.wizardHeader}
       key={cvReview?.canonical?.profile_id}
       profileId={cvReview ? cvReview.canonical?.profile_id || cvReview.initialProfileId || "Untitled CV" : ""}
       jobTitle={applicationContext.job_title}
@@ -189,7 +190,7 @@ export default function CreateCvView({ viewModel }) {
             modelError={modelError}
             lmTimeout={lmTimeout}
             onBeforeStepLeave={onBeforeStepLeave}
-            reviewContent={workspace()}
+            reviewContent={workspace}
           />
         ) : (
           <>

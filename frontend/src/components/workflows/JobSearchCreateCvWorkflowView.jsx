@@ -197,8 +197,9 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                       lmTimeout={lmTimeout}
                       onBeforeStepLeave={onBeforeStepLeave}
                       branchReviewMode={isJobCvBranchReviewStep}
-                      reviewContent={({ onAdapt, adaptationDisabled, isAdapting }) => (
+                      reviewContent={({ wizardHeader, onAdapt, adaptationDisabled, isAdapting }) => (
                         <CvReviewWorkspace
+                          wizardHeader={wizardHeader}
                           key={cvReview?.canonical?.profile_id}
                           profileId={cvReview ? cvReview.canonical?.profile_id || cvReview.initialProfileId || "Untitled CV" : ""}
                           jobTitle={applicationContext.job_title || selectedJob?.title}

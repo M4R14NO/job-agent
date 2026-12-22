@@ -7,11 +7,47 @@ import CvReviewWorkspace from "./CvReviewWorkspace";
 import CreateCvView from "./CreateCvView";
 import JobSearchCreateCvWorkflowView from "./workflows/JobSearchCreateCvWorkflowView";
 import CvDraftWizard from "./cvNewbie/CvDraftWizard";
+import CvNewbieFlow from "./cvNewbie/CvNewbieFlow";
 
 const render = (element) => renderToStaticMarkup(<ChakraProvider value={system}>{element}</ChakraProvider>);
 const workspace = (props) => render(<CvReviewWorkspace profileId="example-cv" onSave={() => {}} {...props} />);
 
 describe("shared review workspace", () => {
+  it("places review navigation in the document header instead of five step cards", () => {
+    const markup = render(<CvNewbieFlow
+      step="review"
+      stepOrder={["template", "language", "resume", "job", "review"]}
+      stepLabelMap={{ template: "Template", language: "Language", resume: "CV text", job: "Job context", review: "Edit CV" }}
+      canAdvanceFromStep={() => true}
+      hasDraft
+      reviewContent={({ wizardHeader }) => <CvReviewWorkspace profileId="example-cv" wizardHeader={wizardHeader} />}
+    />);
+    expect(markup).not.toContain('aria-label="CV creation steps"');
+    const header = markup.slice(markup.indexOf("<header"), markup.indexOf("</header>"));
+    expect(header).toContain("Back");
+    expect(header).toContain("Step 5 of 5");
+    expect(header).toContain('aria-label="Jump to CV step"');
+    expect(header).toContain('aria-current="step"');
+    expect(header).toContain("Job context");
+  });
+
+  it("shows generation status only while busy and exposes failures beside the retry action", () => {
+    const review = (props) => render(<CvNewbieFlow
+      step="review" stepOrder={["review"]} stepLabelMap={{ review: "Edit CV" }}
+      canAdvanceFromStep={() => true} reviewActionLabel="Adapt CV to new job"
+      hasDraft branchReviewMode
+      reviewContent={({ wizardHeader }) => <CvReviewWorkspace profileId="example-cv" wizardHeader={wizardHeader} />}
+      {...props}
+    />);
+    const generating = review({ isGeneratingDraft: true, reviewActionDisabled: true });
+    expect(generating).toContain("Generating CV... The AI request can take a few moments.");
+    expect(generating).toContain('aria-busy="true"');
+    const failed = review({ draftError: "AI service unavailable" });
+    expect(failed).toContain('role="alert"');
+    expect(failed).toContain('AI service unavailable Retry using &quot;Adapt CV to new job&quot;.');
+    expect(failed).not.toContain("cv-review-progress-track");
+    expect(review({})).not.toContain("cv-review-progress-track");
+  });
   it("identifies the document and exposes only supplied navigation actions in its compact header", () => {
     const markup = workspace({
       outputLanguage: "german",
@@ -208,6 +244,8 @@ describe("shared review workspace", () => {
     expect(markup).toContain('aria-label="CV workspace"');
     expect(markup).toContain("Adapt CV to new job");
     expect(markup).toContain("Download PDF");
+    expect(markup).toContain('aria-label="Jump to CV step"');
+    expect(markup).not.toContain('aria-label="CV creation steps"');
     expect(markup).toMatch(/class="secondary cv-step-next"/);
     expect(markup).not.toContain("Generating...");
   });
