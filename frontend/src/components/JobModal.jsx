@@ -205,7 +205,10 @@ export function PdfPreviewCard({
   disabled = false,
   disabledReason = "",
   unsyncedSaveCount = 0,
-  workspaceMode = false
+  workspaceMode = false,
+  previewToolbar,
+  zoom,
+  previewIsStale = false
 }) {
   const handleTemplateKeyDown = (event) => {
     if (event.key === "Tab" && !event.shiftKey && !disabled && !isGenerating) {
@@ -360,12 +363,14 @@ export function PdfPreviewCard({
         </div>
       </div>
       <div className="pdf-preview-container">
+        {previewToolbar}
         {disabled ? (
           <div className="pdf-preview-placeholder">
             <p className="helper">{disabledReason || "Preview is disabled until CV form data exists."}</p>
           </div>
         ) : pdfUrl ? (
-          <PdfPreview key={pdfUrl} url={pdfUrl} />
+          <PdfPreview key={pdfUrl} url={pdfUrl} zoom={zoom} showZoomControls={!workspaceMode}
+            isUpdating={isGenerating} isStale={previewIsStale} />
         ) : (
           <div className="pdf-preview-placeholder">
             {isGenerating

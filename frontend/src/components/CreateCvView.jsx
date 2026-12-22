@@ -100,9 +100,12 @@ export default function CreateCvView({ viewModel }) {
       layoutStyle={createReviewLayoutStyle}
       previewRef={createReviewSectionRef}
       onResizeStart={onCreateReviewResizeStart}
-      preview={(
+      preview={({ toolbar, zoom }) => (
         <PdfPreviewCard
           workspaceMode
+          previewToolbar={toolbar}
+          zoom={zoom}
+          previewIsStale={previewIsStale}
           pdfUrl={pdfPreviewUrl}
           isGenerating={isPdfGenerating}
           isDownloading={isPdfDownloading}

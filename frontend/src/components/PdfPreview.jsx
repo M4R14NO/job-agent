@@ -3,9 +3,10 @@ import { IconButton } from "@chakra-ui/react";
 import { Minus, Plus, MoveHorizontal } from "lucide-react";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
-export default function PdfPreview({ url }) {
+export default function PdfPreview({ url, zoom: controlledZoom, showZoomControls = true, isUpdating = false, isStale = false }) {
   const pages = useRef(null);
-  const [zoom, setZoom] = useState(100);
+  const [localZoom, setZoom] = useState(100);
+  const zoom = controlledZoom ?? localZoom;
   const [pdf, setPdf] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -104,8 +105,8 @@ export default function PdfPreview({ url }) {
   }, [pdf]);
 
   return (
-    <div className="pdf-preview-viewer">
-      <div className="pdf-zoom" role="group" aria-label="PDF zoom">
+    <div className={`pdf-preview-viewer${showZoomControls ? "" : " pdf-preview-viewer-local"}`}>
+      {showZoomControls && <div className="pdf-zoom" role="group" aria-label="PDF zoom">
         <IconButton size="xs" variant="ghost" aria-label="Zoom out" title="Zoom out"
           disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}><Minus /></IconButton>
         <output aria-label="Zoom relative to page width">{zoom}%</output>
@@ -113,8 +114,9 @@ export default function PdfPreview({ url }) {
           disabled={zoom >= 300} onClick={() => setZoom(zoom + 25)}><Plus /></IconButton>
         <IconButton size="xs" variant="ghost" aria-label="Fit to width" title="Fit to width"
           onClick={() => setZoom(100)}><MoveHorizontal /></IconButton>
-      </div>
-      <div className="pdf-preview-pages" aria-label="CV PDF preview" role="region" tabIndex={0}>
+      </div>}
+      <div className="pdf-preview-pages" aria-label="CV PDF preview" role="region" tabIndex={0}
+        aria-busy={isUpdating} data-stale={isStale || undefined}>
         {error ? (
           <p role="alert" className="error">Could not display the PDF. Try updating the preview or downloading the file. {error}</p>
         ) : loading ? <p role="status" className="helper">Loading PDF...</p> : null}

@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
-import { Badge, Button } from "@chakra-ui/react";
-import { ArrowLeft, Check, ChevronDown, Download, FileText, MoreHorizontal, RefreshCw, Save } from "lucide-react";
+import { Badge, Button, IconButton } from "@chakra-ui/react";
+import { ArrowLeft, Check, ChevronDown, Download, FileText, MoreHorizontal, RefreshCw, Save, Minus, Plus, MoveHorizontal } from "lucide-react";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 import "./review-workspace.css";
 
@@ -35,6 +35,7 @@ export default function CvReviewWorkspace({
 }) {
   const [mobilePane, setMobilePane] = useState("edit");
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [zoom, setZoom] = useState(100);
   const id = useId();
   const hasDraft = Boolean(profileId);
   const isSaving = saveState?.status === "saving";
@@ -45,6 +46,35 @@ export default function CvReviewWorkspace({
     saved: "All changes saved",
     unsaved: "Not saved yet"
   }[saveState?.status] || "Checking save status...";
+  const zoomControls = <>
+    <IconButton variant="ghost" aria-label="Zoom out" disabled={!pdfUrl || zoom <= 50}
+      onClick={() => setZoom((value) => value - 25)}><Minus size={16} /></IconButton>
+    <output aria-label="Zoom relative to page width">{zoom}%</output>
+    <IconButton variant="ghost" aria-label="Zoom in" disabled={!pdfUrl || zoom >= 300}
+      onClick={() => setZoom((value) => value + 25)}><Plus size={16} /></IconButton>
+    <IconButton variant="ghost" aria-label="Fit to width" disabled={!pdfUrl}
+      onClick={() => setZoom(100)}><MoveHorizontal size={16} /></IconButton>
+  </>;
+  const toolbar = (
+    <div className="pdf-local-toolbar" role="group" aria-label="PDF preview toolbar">
+      <div className="pdf-local-update">
+        <Button size="sm" variant="outline" onClick={onUpdatePreview} disabled={isGenerating || !onUpdatePreview} aria-busy={isGenerating}>
+          <RefreshCw size={15} /> {pdfError ? "Retry preview" : "Update preview"}
+          {pendingPreviewSaveCount > 0 && <Badge colorPalette="orange" aria-label={`${pendingPreviewSaveCount} saves since preview`}>{pendingPreviewSaveCount}</Badge>}
+        </Button>
+        <span role="status" className="cv-workspace-preview-status" data-state={pdfError ? "error" : isGenerating ? "updating" : previewIsStale ? "stale" : "current"}>
+          {isGenerating ? "Updating preview..." : pdfError ? "Preview failed" : !pdfUrl
+            ? "Preview not rendered yet" : previewIsStale ? "Preview out of date" : "Preview up to date"}
+        </span>
+      </div>
+      {pdfUrl && <div className="pdf-local-zoom" role="group" aria-label="PDF zoom">{zoomControls}</div>}
+      {pdfUrl && <details className="cv-document-menu pdf-local-zoom-menu">
+        <summary aria-label="Zoom options">{zoom}%<ChevronDown size={16} /></summary>
+        <div className="cv-document-popover">{zoomControls}</div>
+      </details>}
+      {pdfError && <p className="pdf-local-error" role="alert">{pdfError}</p>}
+    </div>
+  );
 
   if (!hasDraft) {
     return (
@@ -133,22 +163,6 @@ export default function CvReviewWorkspace({
       {saveState?.error ? (
         <p className="cv-workspace-error" role="alert">{saveState.error} Your changes remain in this editor. Retry saving before leaving.</p>
       ) : null}
-      {pdfError ? <p className="cv-workspace-error" role="alert">{pdfError}</p> : null}
-      <div className="cv-workspace-preview-bar">
-        <div role="status" className="cv-workspace-preview-status">
-          <span>{isGenerating
-            ? "Updating preview..."
-            : !pdfUrl
-              ? "Preview not rendered yet"
-              : previewIsStale ? "Preview out of date" : "Preview up to date"}</span>
-          {pendingPreviewSaveCount > 0 ? (
-            <Badge colorPalette="orange">{pendingPreviewSaveCount} {pendingPreviewSaveCount === 1 ? "save" : "saves"} since preview</Badge>
-          ) : null}
-        </div>
-        <Button size="sm" variant="outline" onClick={onUpdatePreview} disabled={isGenerating} loading={isGenerating}>
-          <RefreshCw size={15} /> Update preview
-        </Button>
-      </div>
       <div className="cv-workspace-mobile-switch" role="group" aria-label="Workspace view">
         <Button
           variant={mobilePane === "edit" ? "solid" : "ghost"}
@@ -167,7 +181,7 @@ export default function CvReviewWorkspace({
       </div>
       <div className="cv-workspace-body" ref={layoutRef} style={layoutStyle} data-mobile-pane={mobilePane}>
         <div id={`${id}-preview`} ref={previewRef} className="cv-workspace-preview" aria-label="PDF preview and design">
-          {preview}
+          {typeof preview === "function" ? preview({ toolbar, zoom }) : <>{toolbar}{preview}</>}
         </div>
         <div
           className="cv-workspace-divider"

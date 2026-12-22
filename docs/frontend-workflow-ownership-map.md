@@ -49,7 +49,8 @@ Required invariants:
   - Use these tokens rather than introducing a second UI library or separate palettes.
 - `frontend/src/components/CvReviewWorkspace.jsx`
   - Shared review shell for standalone Create CV, W1 create/branch-review and Manage profiles.
-  - Owns the 56 px document header, CV switch and action menus, output language, save/preview status, explicit preview and download actions, and narrow-screen Edit/PDF view switch.
+  - Owns the 56 px document header, CV switch and action menus, output language, save status, download actions, and narrow-screen Edit/PDF view switch.
+  - Supplies a single local PDF toolbar through the preview render boundary: update/retry, successful-save count, freshness and zoom. The toolbar lives inside `PdfPreviewCard`, not above both workspace panes.
   - Receives available navigation callbacks from the flow owners; it does not implement profile loading or W1 transitions. The full document name stays available in both menus while the header truncates it.
   - Desktop exposes Save changes and the primary Download PDF directly; mobile exposes them and output language through the touch-accessible action menu.
   - The action menu opens the existing CV copies & advanced settings editor through controlled state, without duplicating its save/copy operations.
@@ -61,6 +62,9 @@ Required invariants:
 - `frontend/src/components/PdfPreview.jsx`
   - Renders all pages with local PDF.js assets instead of relying on a browser PDF plugin. Each preview URL owns a separate render task, destroyed on replacement.
   - Zoom is relative to the available page width (100% fits). Resizing or zooming redraws the loaded PDF at display density without a new backend request.
+  - Workspace zoom is controlled by the shared workspace and survives preview updates; other consumers retain local zoom controls.
+- `frontend/src/hooks/usePdfPreviewRender.js`
+  - Owns preview request exclusion and successful-render acknowledgement. Keeps the previous PDF while updating or on failure, ignores superseded responses, and subtracts only the successful saves captured when the render started.
 - `frontend/src/components/CvReview.jsx`
   - In workspace mode, supports focused section editing and an all-sections view for ordering.
   - Discards outdated mapping responses so late previews cannot overwrite newer edits.
@@ -108,6 +112,36 @@ switch/new actions remain disabled while changes need saving.
   automatically refreshing the PDF after edits.
 - W1 Branch-Review opens step 5 without a parse/adaptation request and retains
   the exact explicit CTA `Adapt CV to new job`. New CV returns W1 to step 1.
+
+### Local PDF-toolbar validation (issue #30)
+
+- Focused regression: `cd frontend && npm run test:run -- src/components/CvReviewWorkspace.test.jsx`.
+  Covers the shared local toolbar, failure/retry, save count, and zoom controls.
+- Full frontend regression: `cd frontend && npm run test:run`.
+- Production build: `cd frontend && npm run build`; no separate typecheck
+  script exists in this JSX project.
+- Shared-browser Playwright checks used synthetic CVs and intercepted profile
+  writes, with actual local PDF rendering and PDF.js canvases. No existing CV
+  was edited. My CVs, standalone Create, W1 Create and W1 Branch-Review all
+  expose the same local toolbar.
+- Failure sequence: failed save leaves the successful-save badge unchanged;
+  two successful saves increment it; failed rendering keeps the previous PDF
+  and count and exposes Retry preview; successful retry clears the included
+  saves. A delayed render plus another edit/save leaves one save and an
+  out-of-date status after completion. A double click produced one request;
+  the next explicit update acknowledged the remaining save.
+- Guided creation: checked a failed 20-second autosave, successful step-leave
+  and interval saves, and manual preview updates. W1 Branch-Review opened at
+  step 5 with no parse/adaptation request and the exact
+  `Adapt CV to new job` CTA; W1 Create reused the draft-generation wizard.
+- Mobile reproduction at **360 x 800** and **390 x 844** CSS pixels:
+  select PDF preview, open Zoom options by touch/click, zoom to 150% or 175%,
+  then Fit to width. Update and freshness remain visible; secondary controls
+  move into the menu based on the preview pane's width (below 480 px).
+  Check visible toolbar/menu targets are at least 44 x 44 px and
+  `document.documentElement.scrollWidth <= innerWidth`. At increased zoom,
+  the PDF region's scroll width exceeds its client width without page
+  overflow. The same checks passed for My CVs and both W1 paths.
 
 ## Profile domain
 - `frontend/src/hooks/useCvProfilesController.js`

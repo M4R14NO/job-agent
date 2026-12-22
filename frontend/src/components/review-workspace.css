@@ -191,15 +191,66 @@
   gap: 8px;
 }
 
-.cv-workspace-preview-bar {
+.pdf-local-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 24px;
+  gap: 4px;
+  padding: 6px;
   border-bottom: 1px solid var(--chakra-colors-workspace-border);
   background: var(--chakra-colors-workspace-canvas);
+}
+
+.pdf-local-update {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pdf-local-toolbar :is(button, summary) {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.pdf-local-zoom {
+  display: flex;
+  align-items: center;
+}
+
+.pdf-local-toolbar output {
+  min-width: 5ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-local-zoom-menu {
+  display: none;
+}
+
+.pdf-local-zoom-menu .cv-document-popover {
+  left: auto;
+  right: 0;
+  width: 200px;
+}
+
+.pdf-local-zoom-menu output {
+  display: block;
+}
+
+.pdf-local-error {
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--chakra-colors-workspace-danger);
+}
+
+.cv-workspace-preview-status[data-state="error"] {
+  color: var(--chakra-colors-workspace-danger);
+}
+
+.cv-workspace-preview-status[data-state="stale"] {
+  color: var(--chakra-colors-workspace-warning);
 }
 
 .cv-workspace-preview-status {
@@ -277,6 +328,9 @@
 }
 
 .cv-workspace .pdf-preview-container {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  min-width: 0;
   border: 1px solid var(--chakra-colors-workspace-border);
   border-radius: 8px;
 }
@@ -284,6 +338,15 @@
 .pdf-preview-viewer {
   display: grid;
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.pdf-preview-viewer-local {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.pdf-preview-pages {
+  min-width: 0;
+  overscroll-behavior: contain;
 }
 
 .pdf-zoom {
@@ -439,7 +502,6 @@
     overflow: visible;
   }
 
-  .cv-workspace-preview-bar,
   .cv-workspace .panel-card {
     padding: 16px;
   }
@@ -466,11 +528,13 @@
     min-width: 44px;
   }
 
-  .cv-workspace-preview-bar {
-    align-items: flex-start;
-  }
+}
 
-  .cv-workspace-preview-bar button {
-    flex-shrink: 0;
-  }
+@container (max-width: 480px) {
+  .pdf-local-zoom { display: none; }
+  .pdf-local-zoom-menu { display: block; }
+}
+
+.cv-workspace-preview {
+  container-type: inline-size;
 }

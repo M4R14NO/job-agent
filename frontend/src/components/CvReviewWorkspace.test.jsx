@@ -117,10 +117,27 @@ describe("shared review workspace", () => {
       saveState: { status: "saved", canSave: false },
       pdfError: "PDF rendering failed"
     });
-    expect(markup).toContain("Update preview");
+    expect(markup).toContain("Retry preview");
     expect(markup).toMatch(/<button[^>]*disabled=""[^>]*title="Update the preview to enable PDF download"/);
     expect(markup).toContain("PDF rendering failed");
     expect(markup).toContain('aria-label="Workspace view"');
+  });
+
+  it("keeps preview status, retry and zoom together inside the PDF pane", () => {
+    const markup = workspace({
+      pdfUrl: "blob:example",
+      pdfError: "PDF rendering failed",
+      pendingPreviewSaveCount: 2,
+      preview: ({ toolbar }) => <div>{toolbar}</div>
+    });
+    expect(markup).not.toContain("cv-workspace-preview-bar");
+    expect(markup).toContain('aria-label="PDF preview toolbar"');
+    expect(markup).toContain("Retry preview");
+    expect(markup).toContain("2");
+    expect(markup).toContain('aria-label="Zoom options"');
+    expect(markup).toContain('aria-label="Zoom in"');
+    expect(markup.indexOf('aria-label="PDF preview and design"'))
+      .toBeLessThan(markup.indexOf('aria-label="PDF preview toolbar"'));
   });
 
   it("uses the workspace in W1 branch-review and keeps adaptation a secondary, explicit action", () => {

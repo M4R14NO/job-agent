@@ -226,9 +226,12 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                           layoutStyle={reviewLayoutStyle}
                           previewRef={reviewSectionRef}
                           onResizeStart={handleReviewResizeStart}
-                          preview={(
+                          preview={({ toolbar, zoom }) => (
                             <PdfPreviewCard
                               workspaceMode
+                              previewToolbar={toolbar}
+                              zoom={zoom}
+                              previewIsStale={previewIsStale}
                               pdfUrl={pdfPreviewUrl}
                               isGenerating={isPdfGenerating}
                               isDownloading={isPdfDownloading}

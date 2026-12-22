@@ -11,6 +11,7 @@ import {
 import useCvProfilesController from "./hooks/useCvProfilesController";
 import { useJobDescription } from "./hooks/useJobDescription";
 import useCreateCvWorkflowController from "./hooks/useCreateCvWorkflowController";
+import usePdfPreviewRender from "./hooks/usePdfPreviewRender";
 import useCvDialogsController from "./hooks/useCvDialogsController";
 import useLayoutInteractionsController from "./hooks/useLayoutInteractionsController";
 import useProfileWorkflowController from "./hooks/useProfileWorkflowController";
@@ -518,39 +519,12 @@ export default function App() {
     return () => URL.revokeObjectURL(pdfPreviewUrl);
   }, [pdfPreviewUrl]);
 
-  const handleUpdatePdfPreview = async () => {
-    if (!pdfRenderRequest || !cvReview) return;
-    const requestVersion = ++pdfPreviewRequestVersionRef.current;
-    const activeProfileId = cvReview?.canonical?.profile_id || cvReview?.initialProfileId || "default";
-    if (previewSourceId && previewSourceId !== activeProfileId) {
-      return;
-    }
-    setPdfPreviewUrl(null);
-    setIsPdfGenerating(true);
-    setPdfError(null);
-    try {
-      const { blob } = await renderCvFromTemplate(pdfRenderRequest);
-      const url = URL.createObjectURL(blob);
-      if (requestVersion !== pdfPreviewRequestVersionRef.current) {
-        URL.revokeObjectURL(url);
-        return;
-      }
-      setPdfPreviewUrl(url);
-      setRenderedPdfFingerprint(pdfFingerprint);
-      setPendingPreviewSaveCount(0);
-    } catch (err) {
-      if (requestVersion === pdfPreviewRequestVersionRef.current) {
-        setPdfError({
-          profileId: activeProfileId,
-          message: err instanceof Error ? err.message : "Could not update the PDF preview. Please retry."
-        });
-      }
-    } finally {
-      if (requestVersion === pdfPreviewRequestVersionRef.current) {
-        setIsPdfGenerating(false);
-      }
-    }
-  };
+  const handleUpdatePdfPreview = usePdfPreviewRender({
+    pdfRenderRequest, cvReview, previewSourceId, pdfFingerprint,
+    pendingPreviewSaveCount, requestVersionRef: pdfPreviewRequestVersionRef,
+    setPdfPreviewUrl, setIsPdfGenerating, setPdfError,
+    setRenderedPdfFingerprint, setPendingPreviewSaveCount
+  });
 
   const handleDownloadPdf = async () => {
     if (!pdfRenderRequest || !cvReview) return;
