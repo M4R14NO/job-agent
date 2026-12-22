@@ -810,6 +810,9 @@ export default function CvReview({
 }) {
   const fieldId = useId();
   const [focusedSection, setFocusedSection] = useState("basics");
+  const sectionRefs = useRef({});
+  const pendingSectionFocus = useRef(null);
+  const [sectionErrors, setSectionErrors] = useState({});
   const isHipsterTemplate = templateId === "hipstercv";
   const resolvedInitialProfileId = canonical?.profile_id || initialProfileId || "default";
   const [profileId, setProfileId] = useState(resolvedInitialProfileId);
@@ -884,7 +887,29 @@ export default function CvReview({
 
   useEffect(() => {
     setFocusedSection("basics");
+    setExpandedSections({ basics: true });
+    setSectionErrors({});
   }, [resolvedInitialProfileId, templateId]);
+
+  useEffect(() => {
+    const key = pendingSectionFocus.current;
+    if (!key) return;
+    const section = sectionRefs.current[key];
+    if (!section) return;
+    pendingSectionFocus.current = null;
+    const target = section.querySelector("input:not(:disabled), textarea:not(:disabled), select:not(:disabled)")
+      || section.querySelector(".workspace-section-toggle");
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [focusedSection, expandedSections]);
+
+  useEffect(() => {
+    if (!workspaceMode) return;
+    const errors = Object.fromEntries(Object.entries(sectionRefs.current).filter(([, section]) => section)
+      .map(([key, section]) => [key, Array.from(section.querySelectorAll("input, textarea, select"))
+        .some((input) => !input.disabled && !input.validity.valid)]));
+    setSectionErrors((previous) => JSON.stringify(previous) === JSON.stringify(errors) ? previous : errors);
+  }, [workspaceMode, formData, previewPayload, focusedSection]);
 
   const hashString = (value) => {
     let hash = 5381;
@@ -1437,6 +1462,33 @@ export default function CvReview({
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const renderWorkspaceSection = ({ key, title, content }) => {
+    const sourceKey = PREVIEW_SECTION_TO_CANONICAL[key] || key;
+    const source = previewPayload?.[key === "writing" ? "writings" : key] ?? formData[sourceKey];
+    const count = Array.isArray(source) ? source.length : null;
+    const countLabel = `${count ?? 0} ${count === 1 ? "entry" : "entries"}`;
+    const summary = key === "basics"
+      ? [formData.first_name, formData.last_name].filter(Boolean).join(" ") || "Name and contact details"
+      : typeof source === "string" ? source.trim().slice(0, 80) || "No content yet" : countLabel;
+    const isOpen = Boolean(expandedSections[key]);
+    return <section key={key} className="workspace-cv-section"
+      ref={(element) => { sectionRefs.current[key] = element; }}>
+      <button type="button" className="workspace-section-toggle"
+        aria-label={count === null ? title : `${title}, ${countLabel}`}
+        aria-expanded={isOpen} aria-controls={`${fieldId}-section-${key}`}
+        onClick={() => toggleExpandedSection(key)}>
+        {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+        <strong>{title}</strong>
+        <span className="workspace-section-summary">{summary}</span>
+        {sectionErrors[key] && <span className="workspace-section-error">Check fields</span>}
+      </button>
+      <div id={`${fieldId}-section-${key}`} className="workspace-section-body" hidden={!isOpen}>
+        {content}
+        {sectionErrors[key] && <p className="workspace-section-error" role="alert">Check the highlighted or invalid fields in this section.</p>}
+      </div>
+    </section>;
+  };
+
   const renderCollapsibleSection = ({
     key,
     title,
@@ -1446,6 +1498,9 @@ export default function CvReview({
     dragKey,
     isEnabled = true
   }) => {
+    if (workspaceMode && focusedSection !== "all") {
+      return key === "basics" ? renderWorkspaceSection({ key, title, content }) : content;
+    }
     const isOpen = expandedSections[key];
     const isDraggable = Boolean(dragKey) && isEnabled;
     const isDragged = draggedSection === dragKey;
@@ -2505,6 +2560,7 @@ export default function CvReview({
           <input
             id={`${fieldId}-${previewKey}`}
             type={type}
+            aria-invalid={workspaceMode && type === "email" && sectionErrors.basics ? true : undefined}
             placeholder={isHidden ? "(hidden from CV)" : placeholder}
             value={displayValue}
             disabled={isHidden}
@@ -2549,6 +2605,14 @@ export default function CvReview({
     if (value.startsWith("/")) return `${API_BASE_URL}${value}`;
     return `${API_BASE_URL}/cv/profile-image/${encodeURIComponent(value)}`;
   }, [applicationContext?.profile_image]);
+
+  const renderAdditionalPersonalFields = () => <>
+    {renderPersonalField({ label: "Location", previewKey: "address", canonicalField: "location", canHide: true })}
+    {renderPersonalField({ label: "Phone", previewKey: "mobile", canonicalField: "phone", canHide: true })}
+    {renderPersonalField({ label: "GitHub", previewKey: "github", canonicalField: "github", placeholder: "https://github.com/username", previewFieldMap: true, canHide: true })}
+    {renderPersonalField({ label: "LinkedIn", previewKey: "linkedin", canonicalField: "linkedin", placeholder: "https://linkedin.com/in/username", previewFieldMap: true, canHide: true })}
+    {renderPersonalField({ label: "Homepage", previewKey: "homepage", canonicalField: "homepage", placeholder: "https://yourwebsite.com", previewFieldMap: true, canHide: true })}
+  </>;
 
   const renderBasics = () =>
     renderCollapsibleSection({
@@ -2611,12 +2675,11 @@ export default function CvReview({
           {renderPersonalField({ label: "First name", previewKey: "first_name", canonicalField: "first_name" })}
           {renderPersonalField({ label: "Last name", previewKey: "last_name", canonicalField: "last_name" })}
           {renderPersonalField({ label: "Headline / Position", previewKey: "position", canonicalField: "headline" })}
-          {renderPersonalField({ label: "Location", previewKey: "address", canonicalField: "location", canHide: true })}
           {renderPersonalField({ label: "Email", previewKey: "email", canonicalField: "email", type: "email", canHide: true })}
-          {renderPersonalField({ label: "Phone", previewKey: "mobile", canonicalField: "phone", canHide: true })}
-          {renderPersonalField({ label: "GitHub", previewKey: "github", canonicalField: "github", placeholder: "https://github.com/username", previewFieldMap: true, canHide: true })}
-          {renderPersonalField({ label: "LinkedIn", previewKey: "linkedin", canonicalField: "linkedin", placeholder: "https://linkedin.com/in/username", previewFieldMap: true, canHide: true })}
-          {renderPersonalField({ label: "Homepage", previewKey: "homepage", canonicalField: "homepage", placeholder: "https://yourwebsite.com", previewFieldMap: true, canHide: true })}
+          {workspaceMode ? <details className="personal-additional-details is-full-width">
+            <summary><ChevronRight size={16} /> Additional details</summary>
+            <div className="personal-fields-grid">{renderAdditionalPersonalFields()}</div>
+          </details> : renderAdditionalPersonalFields()}
         </div>
       )
     });
@@ -3432,8 +3495,17 @@ export default function CvReview({
 
           {workspaceMode ? (
             <div className="workspace-section-picker">
-              <label htmlFor={`${fieldId}-section`}>Edit a section</label>
-              <select id={`${fieldId}-section`} value={focusedSection} onChange={(event) => setFocusedSection(event.target.value)}>
+              <label htmlFor={`${fieldId}-section`}>Jump to section</label>
+              <select id={`${fieldId}-section`} aria-label="Jump to section" value=""
+                onChange={(event) => {
+                  const key = event.target.value;
+                  setFocusedSection(key);
+                  if (key !== "all") {
+                    pendingSectionFocus.current = key;
+                    setExpandedSections((previous) => ({ ...previous, [key]: true }));
+                  }
+                }}>
+                <option value="" disabled>Jump to section...</option>
                 <option value="basics">Personal information</option>
                 {isHipsterTemplate ? <option value="contact">Contact heading</option> : null}
                 {[...currentSectionOrder, ...hiddenSectionKeys].map((key) => (
@@ -3441,6 +3513,10 @@ export default function CvReview({
                 ))}
                 <option value="all">All sections &amp; order</option>
               </select>
+              <button type="button" className="ghost" onClick={() => {
+                setFocusedSection("basics");
+                setExpandedSections({});
+              }}>Collapse all</button>
             </div>
           ) : null}
 
@@ -3488,13 +3564,34 @@ export default function CvReview({
             )}
           </div>
 
-          {!workspaceMode || focusedSection === "basics" || focusedSection === "all" ? renderBasics() : null}
+          {renderBasics()}
           {workspaceMode && focusedSection !== "all" ? (
-            focusedSection === "basics" ? null : previewPayload ? (
-              focusedSection === "contact"
-                ? renderHipsterContactLabelCard()
-                : renderPreviewCard(focusedSection, isHipsterTemplate ? getHipsterZoneForSection(focusedSection) : "single")
-            ) : <p className="helper" role="status">Preparing editable sections...</p>
+            <>
+              {isHipsterTemplate && renderWorkspaceSection({
+                key: "contact", title: "Contact heading", content: renderHipsterContactLabelCard()
+              })}
+              {[...currentSectionOrder, ...hiddenSectionKeys].map((key) => renderWorkspaceSection({
+                key,
+                title: sectionLabels[key] || SECTION_LABELS[key],
+                content: <>
+                  <div className="inline-actions">
+                    <button type="button" className="ghost" title="Rename section"
+                      onClick={() => setEditingLabelKey(editingLabelKey === key ? null : key)}>
+                      <Pencil size={14} /> Rename
+                    </button>
+                    <button type="button" className="ghost" onClick={() => toggleSectionInReview(key)}>
+                      {enabledSections.has(key) ? <><EyeOff size={14} /> Hide in PDF</> : <><Eye size={14} /> Show in PDF</>}
+                    </button>
+                  </div>
+                  {editingLabelKey === key && <input aria-label="Section title" value={sectionLabels[key] || SECTION_LABELS[key]}
+                    onChange={(event) => updateSectionLabel(key, event.target.value)}
+                    onKeyDown={(event) => { if (["Enter", "Escape"].includes(event.key)) setEditingLabelKey(null); }} />}
+                  {enabledSections.has(key)
+                    ? previewPayload ? renderPreviewEditorSection(key) : renderSection(key)
+                    : <p className="helper">This section is hidden from the generated CV. Show it to edit.</p>}
+                </>
+              }))}
+            </>
           ) : previewPayload ? (
             <>
               <div className="preview-grid">

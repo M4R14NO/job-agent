@@ -117,9 +117,19 @@ Required invariants:
 - `frontend/src/hooks/usePdfPreviewRender.js`
   - Owns preview request exclusion and successful-render acknowledgement. Keeps the previous PDF while updating or on failure, ignores superseded responses, and subtracts only the successful saves captured when the render started.
 - `frontend/src/components/CvReview.jsx`
-  - In workspace mode, supports focused section editing and an all-sections view for ordering.
+  - Workspace Content uses one compact accordion across My CVs, standalone Create
+    and W1 create/branch-review. Jump to section opens the selected section and
+    focuses its first editable field (or heading). Collapse all and section
+    headings use native keyboard-operable buttons.
+  - Closed headings show a content summary or entry count and indicate invalid
+    fields. Section bodies stay mounted; collapsing does not change content,
+    section order or PDF visibility. Hide/Show in PDF remain explicit actions.
+  - Optional personal/contact fields live in Additional details, a native
+    disclosure independent of their existing PDF visibility controls.
+  - All sections & order retains the existing ordering view; adding/reordering
+    sections is owned by follow-up issue #39.
   - Omits the duplicate Content heading and photo upload above personal fields;
-    focused sections use a flat layout, with advanced/rewrite cards kept secondary.
+    sections and their entries use separators, with advanced/rewrite cards kept secondary.
   - Discards outdated mapping responses so late previews cannot overwrite newer edits.
   - Read-only review retains its advanced layout.
 
@@ -146,6 +156,50 @@ document header; job context and tailoring live in the left Job & AI tab.
 Profile switches still use the
 existing save/discard confirmation. W1 navigation uses the state-machine actions;
 switch/new actions remain disabled while changes need saving.
+
+### Compact section editing validation (issue #38)
+
+- Focused regression:
+  `cd frontend && npm run test:run -- src/components/CvReviewWorkspace.test.jsx src/components/cvNewbie/CvDraftWizard.test.js src/hooks/useW1CvWorkflowStateMachine.test.jsx src/workflow/contracts/w1CvWorkflowContract.test.js`.
+  Covers the public shared editor markup, initial collapsed sections/counts,
+  mounted optional values and existing shared wizard/W1 contracts.
+- Build: `cd frontend && npm run build`. This JavaScript frontend has no separate
+  typechecking command.
+- Browser checks use the shared Job Agent page at `http://localhost:5173/`.
+  In My CVs, open a sample CV, select Experience, verify it opens and focuses an
+  input. Toggle its heading with Space and Enter; compare the field values before
+  and after. Activate Collapse all with Enter and check every heading is closed.
+- Enter an invalid email, close Personal information and verify Check fields.
+  Reopen and restore the valid email. Open/close Additional details and verify
+  contact values and explicit PDF visibility controls remain unchanged.
+- Repeat at **360 x 800** and **390 x 844 CSS px**: jump to the last section,
+  then back to Personal information. Measure the focused input and sticky jump
+  selector within the viewport, visible section buttons/disclosures at least
+  **44 x 44 CSS px**, and document scroll width no greater than viewport width.
+  These checks passed; a min-content grid overflow in the managed workspace was
+  fixed. A **390 x 500** reduced viewport also passed to simulate keyboard space.
+  A real on-device software keyboard is not provided by desktop Playwright;
+  repeat the last-section/return check on a phone with its keyboard open.
+- Standalone Create: generate a sample CV, save with a unique test ID, edit a
+  field and observe successful interval/step-leave saves without automatic PDF
+  requests. Restore test values afterwards. The preview badge must increment
+  only after successful persistence, not on disclosure changes or failed saves.
+  Actual consecutive saves were **20,007 ms** apart; step-leave persistence and
+  manual preview passed. A one-shot HTTP 503 save fixture left the badge unchanged;
+  retry and restoring the sample field both persisted successfully.
+- W1: the local backend reports scraping disabled. Only health/search responses
+  were temporarily replaced in the browser with a synthetic Example Labs job;
+  CV generation, mapping and persistence used the real backend. Branch from the
+  sample CV: review opened at step 5 with **Adapt CV to new job**, persisted
+  content matched the source, and switching Content/Job & AI did not request
+  parsing or rewriting. W1 Create generated a fresh sample through the wizard.
+  Both W1 paths passed the same jump/focus, keyboard and three viewport checks.
+  My CVs and standalone Create also passed those viewport checks.
+- Explicit PDF render requests before/after closing Additional details and
+  Collapse all had identical payloads. Browser fixtures and all three temporary
+  test profiles were removed afterwards.
+- Final frontend validation: **41 tests in 7 files passed** and the production
+  build passed (existing Vite deprecation/chunk-size warnings only).
 
 ### My CVs document-list validation (issue #35)
 

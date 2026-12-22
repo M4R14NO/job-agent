@@ -38,6 +38,11 @@
   padding: 0;
   border: 0;
   background: transparent;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cv-entry.has-workspace > * {
+  min-width: 0;
 }
 
 .cv-entry.has-workspace > .cv-entry-panel:empty {
@@ -687,12 +692,19 @@
 }
 
 .cv-workspace .workspace-section-picker {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   margin-bottom: 0;
+  padding-bottom: 8px;
+  background: var(--chakra-colors-workspace-surface);
 }
 
 .cv-workspace .workspace-section-picker label {
+  grid-column: 1 / -1;
   color: var(--chakra-colors-workspace-muted);
   font-size: 12px;
   font-weight: 600;
@@ -701,6 +713,112 @@
 .cv-workspace .workspace-section-picker select {
   width: 100%;
   padding: 10px 12px;
+}
+
+.workspace-cv-section {
+  min-width: 0;
+  border-bottom: 1px solid var(--chakra-colors-workspace-border);
+}
+
+.workspace-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 0;
+  text-align: left;
+  color: var(--chakra-colors-workspace-ink);
+  background: transparent;
+  border: 0;
+}
+
+.workspace-section-toggle svg {
+  flex-shrink: 0;
+}
+
+.workspace-section-toggle strong {
+  overflow-wrap: anywhere;
+}
+
+.workspace-section-summary {
+  margin-left: auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--chakra-colors-workspace-muted);
+  font-size: 12px;
+}
+
+.workspace-section-error {
+  color: var(--chakra-colors-workspace-danger);
+  font-size: 12px;
+}
+
+.workspace-section-body:not([hidden]) {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0 16px;
+}
+
+.workspace-section-body :is(input, textarea, select):invalid {
+  border-color: var(--chakra-colors-workspace-danger);
+}
+
+.cv-workspace .workspace-cv-section .sub-card {
+  border: 0;
+  border-bottom: 1px solid var(--chakra-colors-workspace-border);
+  border-radius: 0;
+  padding: 12px 0;
+}
+
+.cv-workspace .workspace-cv-section :is(button, summary),
+.cv-workspace .workspace-section-picker button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.personal-additional-details {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.personal-additional-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.personal-additional-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.personal-additional-details[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.personal-additional-details > .personal-fields-grid {
+  margin-top: 8px;
+}
+
+.cv-workspace :is(input, textarea, select):focus,
+.cv-workspace .workspace-section-toggle:focus-visible,
+.cv-workspace .personal-additional-details > summary:focus-visible {
+  outline: 2px solid var(--chakra-colors-workspace-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .cv-workspace .workspace-cv-section :is(.field-grid, .personal-fields-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-section-summary {
+    max-width: 30%;
+  }
 }
 
 .cv-workspace .cv-rewrite-card {
