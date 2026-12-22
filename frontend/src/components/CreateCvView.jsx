@@ -69,15 +69,25 @@ export default function CreateCvView({ viewModel }) {
     onNewProfileIdChange,
     draftProfileId,
     isDraftProfileActive,
-    onBeforeStepLeave
+    onBeforeStepLeave,
+    onBackToLibrary,
+    onStartNewCv
   } = viewModel;
-  const workspace = (
+  const workspace = (navigation = {}) => (
     <CvReviewWorkspace
       key={cvReview?.canonical?.profile_id}
       profileId={cvReview ? cvReview.canonical?.profile_id || cvReview.initialProfileId || "Untitled CV" : ""}
       jobTitle={applicationContext.job_title}
       saveState={saveState}
       onSave={onSave}
+      outputLanguage={cvOutputLanguage}
+      onOutputLanguageChange={onCvOutputLanguageChange}
+      profiles={cvProfiles}
+      onSwitch={onProfileRowSelect}
+      navigationBusy={isLoadingProfile || isCreatingProfileEntry || isProfileBulkActionBusy || saveState?.status === "saving"}
+      onBack={onBackToLibrary}
+      onNew={onStartNewCv}
+      {...navigation}
       pdfUrl={pdfPreviewUrl}
       isGenerating={isPdfGenerating}
       isDownloading={isPdfDownloading}
@@ -117,14 +127,16 @@ export default function CreateCvView({ viewModel }) {
         />
       )}
     >
-        {cvReview ? (
+        {({ advancedOpen, setAdvancedOpen }) => cvReview ? (
           <CvReview
             workspaceMode
+            advancedOpen={advancedOpen}
+            onAdvancedOpenChange={setAdvancedOpen}
             canonical={cvReview.canonical}
             job={cvReview.job}
             templateId={cvReview.templateId}
             docType={cvReview.docType}
-            outputLanguage={cvReview.outputLanguage}
+            outputLanguage={cvOutputLanguage || cvReview.outputLanguage}
             model={selectedModel}
             lmTimeout={lmTimeout}
             resumeText={resumeText}
@@ -160,7 +172,7 @@ export default function CreateCvView({ viewModel }) {
             modelError={modelError}
             lmTimeout={lmTimeout}
             onBeforeStepLeave={onBeforeStepLeave}
-            reviewContent={workspace}
+            reviewContent={workspace()}
           />
         ) : (
           <>
@@ -197,11 +209,11 @@ export default function CreateCvView({ viewModel }) {
               draftProfileId={draftProfileId}
               isDraftProfileActive={isDraftProfileActive}
               activeProfileId={cvReview?.canonical?.profile_id}
+              renderWorkspace={workspace}
               saveState={saveState}
               applicationContextDefaultCollapsed
               hideUpdateAction
             />
-            {cvReview && workspace}
           </>
         )}
     </div>

@@ -72,6 +72,7 @@ export default function CvEntry({
   profilesLoading,
   activeProfileId,
   saveState,
+  renderWorkspace,
   profilesError,
   selectedProfileId,
   onSelectedProfileIdChange,
@@ -631,8 +632,8 @@ export default function CvEntry({
   }
 
   return (
-    <div className={`cv-entry${isJobMode ? " is-job-mode" : ""}`}>
-      {!isJobMode ? (
+    <div className={`cv-entry${isJobMode ? " is-job-mode" : ""}${activeProfileId && renderWorkspace ? " has-workspace" : ""}`}>
+      {!isJobMode && !(activeProfileId && renderWorkspace) ? (
         <div className="cv-library-header">
           <h2>My CVs</h2>
           {activeProfileId && (
@@ -646,7 +647,7 @@ export default function CvEntry({
             <Plus size={16} /> New CV
           </Button>
         </div>
-      ) : collapsible ? (
+      ) : !isJobMode ? null : collapsible ? (
         <button
           type="button"
           className="cv-entry-header cv-entry-header-toggle"
@@ -678,7 +679,7 @@ export default function CvEntry({
       )}
 
       <div className="cv-entry-panel">
-        {saveState?.hasChanges && <p className="helper">Save your changes before creating a new CV or tailoring a copy.</p>}
+        {saveState?.hasChanges && (!renderWorkspace || profileBrowserOpen || applicationContextOpen) && <p className="helper">Save your changes before creating a new CV or tailoring a copy.</p>}
         {(profileBrowserOpen || (!isJobMode && !activeProfileId)) && !profilesError && (
           <CvProfileList
             profiles={profilesWithDraft}
@@ -697,7 +698,7 @@ export default function CvEntry({
         {isLoadingProfile && <p role="status">Opening CV...</p>}
         {(isJobMode || activeProfileId) && (
           <>
-            <div className="sub-card" style={{ marginTop: 4 }}>
+            <div className="sub-card" style={{ marginTop: 4 }} hidden={Boolean(renderWorkspace && !applicationContextOpen)}>
               <div className="sub-card-header">
                 <button
                   type="button"
@@ -750,7 +751,7 @@ export default function CvEntry({
                         </select>
                       </div>
                     </>}
-                    <div>
+                    {!renderWorkspace && <div>
                       <label htmlFor="cvLanguageEntry" className="label">Output language</label>
                       <select
                         id="cvLanguageEntry"
@@ -761,7 +762,7 @@ export default function CvEntry({
                           <option key={language.value} value={language.value}>{language.label}</option>
                         ))}
                       </select>
-                    </div>
+                    </div>}
                   </div>
 
                   <div className="field-grid">
@@ -925,6 +926,11 @@ export default function CvEntry({
         )}
       </div>
 
+      {activeProfileId && renderWorkspace?.({
+        onBack: () => setProfileBrowserOpen((open) => !open),
+        onNew: () => openNewEntryDialog(),
+        onJobDetails: () => setApplicationContextOpen((open) => !open)
+      })}
       {profilesError && <p className="error">{profilesError}</p>}
       {cvEntryError && <p className="error">{cvEntryError}</p>}
       {importError ? <p className="error">{importError}</p> : null}

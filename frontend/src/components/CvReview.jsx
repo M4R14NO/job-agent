@@ -804,7 +804,9 @@ export default function CvReview({
   onUploadProfileImage,
   onClearProfileImage,
   isUploadingProfileImage = false,
-  workspaceMode = false
+  workspaceMode = false,
+  advancedOpen,
+  onAdvancedOpenChange
 }) {
   const fieldId = useId();
   const [focusedSection, setFocusedSection] = useState("basics");
@@ -833,7 +835,9 @@ export default function CvReview({
   }));
   const [editingLabelKey, setEditingLabelKey] = useState(null);
   const [rewriteOpen, setRewriteOpen] = useState(false);
-  const [saveProfileOpen, setSaveProfileOpen] = useState(false);
+  const [localSaveProfileOpen, setLocalSaveProfileOpen] = useState(false);
+  const saveProfileOpen = advancedOpen ?? localSaveProfileOpen;
+  const setSaveProfileOpen = onAdvancedOpenChange || setLocalSaveProfileOpen;
   const [hiddenPersonalFields, setHiddenPersonalFields] = useState(new Set());
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);

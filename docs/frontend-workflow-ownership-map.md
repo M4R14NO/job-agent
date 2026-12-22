@@ -49,7 +49,10 @@ Required invariants:
   - Use these tokens rather than introducing a second UI library or separate palettes.
 - `frontend/src/components/CvReviewWorkspace.jsx`
   - Shared review shell for standalone Create CV, W1 create/branch-review and Manage profiles.
-  - Owns the document header, save/preview status, explicit preview and download actions, and narrow-screen Edit/PDF view switch.
+  - Owns the 56 px document header, CV switch and action menus, output language, save/preview status, explicit preview and download actions, and narrow-screen Edit/PDF view switch.
+  - Receives available navigation callbacks from the flow owners; it does not implement profile loading or W1 transitions. The full document name stays available in both menus while the header truncates it.
+  - Desktop exposes Save changes and the primary Download PDF directly; mobile exposes them and output language through the touch-accessible action menu.
+  - The action menu opens the existing CV copies & advanced settings editor through controlled state, without duplicating its save/copy operations.
   - Keeps both panes mounted when switching mobile views so edits are not lost.
   - The shared wizard also keeps review mounted while other steps are visible, preventing stale remounts during step-leave autosaves.
   - The wizard keeps the selected step visible when its horizontal stepper resizes.
@@ -76,6 +79,35 @@ does not open the workspace. `CreateCvView.jsx` reuses the guided review workspa
 after a CV loads; switching keeps the editor mounted until the change is confirmed.
 Managed CVs render once on opening, then use explicit preview updates and manual
 saves. The 20-second and step-leave autosaves remain specific to guided creation.
+When a managed CV is open, `CvEntry` supplies the workspace through its
+`renderWorkspace` boundary instead of showing a separate My CVs header card.
+Its existing New CV dialog, library/browser, job context and tailoring controls
+remain available through the document header. Profile switches still use the
+existing save/discard confirmation. W1 navigation uses the state-machine actions;
+switch/new actions remain disabled while changes need saving.
+
+### Document-header validation (issue #29)
+
+- Focused regression: `cd frontend && npm run test:run -- src/components/CvReviewWorkspace.test.jsx`.
+- Full frontend regression: `cd frontend && npm run test:run`.
+- Production build: `cd frontend && npm run build` (this JSX project has no separate typecheck script).
+- Playwright in the shared Job Agent browser: My CVs, standalone Create CV,
+  W1 Create and W1 Branch-Review exercised with synthetic profile/search/parse
+  responses. Profile writes were intercepted rather than changing saved user CVs.
+  PDF rendering/download used the real local endpoint: HTTP 200,
+  `application/pdf`, and a clicked blob download link named `cv.pdf`.
+- Mobile steps at **360 x 800** and **390 x 844** CSS pixels: open a long-name CV,
+  open both menus by click (no hover), confirm the full name, check Save changes,
+  Switch CV and Download PDF targets, and open the advanced settings.
+  Verified 56 px header, truncation, targets at least 44 x 44 px and no horizontal
+  page overflow. Both guided paths also passed the mobile overflow/header checks.
+- Save checks: pending/saving/saved/error remain distinct; simulated HTTP 503
+  exposes Retry save and retains edits. Successful saves increment the preview
+  badge; failures do not. A saved CV can still show an outdated PDF.
+  Guided edits save on step leave and on the existing 20-second cadence without
+  automatically refreshing the PDF after edits.
+- W1 Branch-Review opens step 5 without a parse/adaptation request and retains
+  the exact explicit CTA `Adapt CV to new job`. New CV returns W1 to step 1.
 
 ## Profile domain
 - `frontend/src/hooks/useCvProfilesController.js`

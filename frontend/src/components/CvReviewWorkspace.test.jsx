@@ -12,6 +12,24 @@ const render = (element) => renderToStaticMarkup(<ChakraProvider value={system}>
 const workspace = (props) => render(<CvReviewWorkspace profileId="example-cv" onSave={() => {}} {...props} />);
 
 describe("shared review workspace", () => {
+  it("identifies the document and exposes only supplied navigation actions in its compact header", () => {
+    const markup = workspace({
+      outputLanguage: "german",
+      onOutputLanguageChange: () => {},
+      onBack: () => {},
+      onNew: () => {},
+      profiles: [{ profile_id: "another-cv" }],
+      onSwitch: () => {},
+      saveState: { status: "pending", canSave: true }
+    });
+    expect(markup).toContain('aria-label="Switch CV"');
+    expect(markup).toContain('aria-label="CV actions"');
+    expect(markup).toContain('aria-label="Output language"');
+    expect(markup).toContain("another-cv");
+    expect(markup).toContain("New CV");
+    expect(markup).not.toContain("Rename CV");
+    expect(markup).not.toContain("Your CV");
+  });
   const profile = { profile_id: "saved-cv", data: {}, revision: 2 };
   const manage = (props) => render(<CreateCvView viewModel={{
     cvProfiles: [profile],

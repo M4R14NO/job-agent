@@ -1073,6 +1073,8 @@ export default function App() {
   };
 
   const createCvViewModel = {
+    onBackToLibrary: () => { handleSetView("create"); setCreateMode("advanced"); },
+    onStartNewCv: () => { handleSetView("create"); setCreateMode("newbie"); },
     isNewbieCreateMode,
     cvTemplateId,
     onTemplateIdChange: handleTemplateIdChange,

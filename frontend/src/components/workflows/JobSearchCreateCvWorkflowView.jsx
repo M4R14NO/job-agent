@@ -5,6 +5,7 @@ import CvDraftWizard from "../cvNewbie/CvDraftWizard";
 import CvReviewWorkspace from "../CvReviewWorkspace";
 
 export default function JobSearchCreateCvWorkflowView({ viewModel }) {
+  const [showWorkspaceJobDetails, setShowWorkspaceJobDetails] = useState(false);
   const {
     handleBackToResults,
     selectedJob,
@@ -149,13 +150,13 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
       </div>
       <div className={`panel-body ${isSingleColumnLayout ? "is-single" : ""}`}>
         <>
-          {showJobCoverPanel || !showActionsPanel ? (
+          {showJobCoverPanel || !showActionsPanel || showWorkspaceJobDetails ? (
             <div className="panel-column">
               <JobDetailsCard
                 job={selectedJob}
                 descriptionHtml={descriptionHtml}
                 collapsible={showActionsPanel || Boolean(cvReview)}
-                defaultCollapsed={showActionsPanel || Boolean(cvReview)}
+                defaultCollapsed={!showWorkspaceJobDetails && (showActionsPanel || Boolean(cvReview))}
               />
             </div>
           ) : null}
@@ -204,6 +205,15 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                           jobTitle={applicationContext.job_title || selectedJob?.title}
                           saveState={saveState}
                           onSave={onSave}
+                          outputLanguage={cvOutputLanguage}
+                          onOutputLanguageChange={setCvOutputLanguage}
+                          onBack={handleBackToResults}
+                          backLabel="Back to results"
+                          profiles={cvProfiles}
+                          onSwitch={loadProfileIntoJobCvContext ? (profile) => loadProfileIntoJobCvContext(profile.profile_id) : undefined}
+                          navigationBusy={isLoadingProfile || saveState?.hasChanges || saveState?.status === "saving"}
+                          onNew={handleChooseCreateJobCv}
+                          onJobDetails={selectedJob ? () => setShowWorkspaceJobDetails((open) => !open) : undefined}
                           pdfUrl={pdfPreviewUrl}
                           isGenerating={isPdfGenerating}
                           isDownloading={isPdfDownloading}
@@ -243,14 +253,16 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                             />
                           )}
                         >
-                            {cvReview ? (
+                            {({ advancedOpen, setAdvancedOpen }) => cvReview ? (
                               <CvReview
                                 workspaceMode
+                                advancedOpen={advancedOpen}
+                                onAdvancedOpenChange={setAdvancedOpen}
                                 canonical={cvReview.canonical}
                                 job={cvReview.job}
                                 templateId={cvReview.templateId}
                                 docType={cvReview.docType}
-                                outputLanguage={cvReview.outputLanguage}
+                                outputLanguage={cvOutputLanguage || cvReview.outputLanguage}
                                 model={selectedModel}
                                 lmTimeout={lmTimeout}
                                 resumeText={resumeText}
@@ -348,3 +360,4 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
     </div>
   );
 }
+import { useState } from "react";
