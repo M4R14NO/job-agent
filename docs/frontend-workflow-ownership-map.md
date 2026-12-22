@@ -233,8 +233,12 @@ switch/new actions remain disabled while changes need saving.
 - W1 Create: inherits the job-detail target, generates only on explicit action
   and saves edited context on step leave. W1 Branch-Review opens step 5 with no
   parse or render request. Its initial working copy gets a new unused ID and
-  source lineage, so saves cannot modify the original. Clicking the exact
+  source lineage and is persisted before the editor opens, so an unchanged
+  branch is not lost and saves cannot modify the original. Clicking the exact
   `Adapt CV to new job` action sends one parse with the current edited context.
+  An injected failure while creating the working copy kept the editor closed
+  and exposed the save error; retry persisted a lineage child before step 5
+  opened, with no parse/render and an unchanged source fixture.
 - Mobile reproduction at **360 x 800** and **390 x 844** CSS px for all four
   paths: select Job & AI, expand Job description, enter a long description,
   click Done editing to leave the textarea, switch to PDF preview and back,

@@ -557,8 +557,9 @@ export default function useProfileWorkflowController(options = {}) {
         })
       });
       const outputLanguage = canonical.audit?.output_language || canonical.audit?.final_template_payload?.output_language || "english";
-      setIsDraftProfileActive(true);
-      setDraftProfileId(nextSuggestedId);
+      const savedDraft = await saveCvProfile(nextSuggestedId, draft);
+      setIsDraftProfileActive(false);
+      setDraftProfileId("");
       setSelectedProfileId(nextSuggestedId);
       setCvTemplateId(nextTemplateId);
       setCvOutputLanguage(outputLanguage);
@@ -572,11 +573,12 @@ export default function useProfileWorkflowController(options = {}) {
         job_description: selectedJob.description || "",
         job_url: selectedJob.job_url || ""
       });
-      setLoadedProfileSnapshot(contextSnapshotFromProfile(draft));
+      setLoadedProfileSnapshot(contextSnapshotFromProfile(savedDraft));
       setNewProfileId(nextSuggestedId);
       upsertCvProfileInList(canonical);
+      upsertCvProfileInList(savedDraft);
       setCvReview({
-        canonical: draft,
+        canonical: savedDraft,
         job: selectedJob,
         templateId: nextTemplateId,
         docType: "resume",
