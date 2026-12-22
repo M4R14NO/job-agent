@@ -156,7 +156,15 @@ appear in the shared workspace; AI generation/adaptation remains an explicit act
 
 The **My CVs** rail entry opens the library. `CvProfileList.jsx` owns responsive browsing, search,
 status filtering, sorting and ID-bound row actions for management, and selection
-for W1 branching. `useCvProfilesController.js` owns persisted-document duplication
+for W1 branching. `CvDesignThumbnail.jsx` displays lazy, local template samples
+recolored with each document's saved theme color. These are explicitly labeled
+design previews, not PDF content or PDF freshness indicators. Unknown templates
+and image/display failures keep a neutral, fixed-size placeholder without
+disabling opening. No profile/PDF fetch, rendering endpoint, AI call, document
+cache or shared-user content is introduced by thumbnails. The existing protected
+profile list remains the source of document identity and design data.
+`profilePayloadUtils.js` shares color normalization and template defaults between
+the editor and thumbnails. `useCvProfilesController.js` owns persisted-document duplication
 and PDF download (fresh deterministic mapping plus the shared template-design
 payload helper). `CvEntry.jsx` owns the
 bulk actions and optional job details and tailoring. A listed or preselected ID alone

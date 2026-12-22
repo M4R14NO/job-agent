@@ -11,6 +11,30 @@ const render = (props) => renderToStaticMarkup(
 );
 
 describe("My CVs document list", () => {
+  it("binds lazy design previews and saved colors to each document, including after design updates", () => {
+    const profiles = [
+      { profile_id: "blue", template_id: "hipstercv", theme_color: "#123abc" },
+      { profile_id: "red", template_id: "awesomecv", theme_color: "#ff0000" },
+      { profile_id: "unknown", template_id: "unsupported" }
+    ];
+    const markup = render({ profiles });
+    expect(markup).toContain('aria-label="Design preview for blue');
+    expect(markup).toContain('data-color="#123ABC"');
+    expect(markup).toContain('src="/template-previews/preview-hipstercv.png"');
+    expect(markup).toContain('loading="lazy"');
+    expect(markup).toContain('aria-label="No design preview for unknown"');
+    expect(markup).toContain('aria-label="Open CV unknown"');
+    const updated = render({ profiles: [{ ...profiles[0], template_id: "awesomecv", theme_color: "#ff0000" }] });
+    expect(updated).toContain('data-color="#FF0000"');
+    expect(updated).toContain('src="/template-previews/preview-awesomecv.png"');
+    expect(updated).not.toContain("preview-hipstercv.png");
+  });
+  it("uses the editor color normalization and template defaults for imported CV designs", () => {
+    expect(render({ profiles: [{ profile_id: "imported", template_id: "hipstercv", theme_color: " 123abc " }] }))
+      .toContain('data-color="#123ABC"');
+    expect(render({ profiles: [{ profile_id: "invalid", template_id: "awesomecv", theme_color: "not-a-color" }] }))
+      .toContain('data-color="#C0392B"');
+  });
   it("distinguishes an empty library from a retryable loading failure", () => {
     expect(render({})).toContain("No CVs yet.");
     const failed = render({ error: "Service unavailable", onRetry: () => {} });

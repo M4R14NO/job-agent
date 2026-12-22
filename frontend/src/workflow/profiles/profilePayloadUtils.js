@@ -1,3 +1,16 @@
+export const DEFAULT_TEMPLATE_THEME_COLORS = {
+  awesomecv: "#C0392B",
+  hipstercv: "#496E8C"
+};
+
+export const normalizeHexColor = (value, fallback = null) => {
+  const raw = String(value || "").trim();
+  const normalized = raw.startsWith("#") ? raw : `#${raw}`;
+  const match = normalized.match(/^#([0-9a-fA-F]{6})$/);
+  if (!match) return fallback;
+  return `#${match[1].toUpperCase()}`;
+};
+
 export const buildLineageFields = ({
   sourceProfile,
   nextProfileId,
