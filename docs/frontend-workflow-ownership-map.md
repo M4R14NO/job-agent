@@ -126,12 +126,27 @@ Required invariants:
     section order or PDF visibility. Hide/Show in PDF remain explicit actions.
   - Optional personal/contact fields live in Additional details, a native
     disclosure independent of their existing PDF visibility controls.
-  - All sections & order retains the existing ordering view; adding/reordering
-    sections is owned by follow-up issue #39.
+  - Supplies supported sections, labels and template-column orders to
+    `CvSectionControls`. Add section restores a hidden section once, retains its
+    content and opens its editor. Unsupported keys and duplicate saved section
+    keys are filtered during normalization.
   - Omits the duplicate Content heading and photo upload above personal fields;
     sections and their entries use separators, with advanced/rewrite cards kept secondary.
   - Discards outdated mapping responses so late previews cannot overwrite newer edits.
   - Read-only review retains its advanced layout.
+- `frontend/src/components/CvSectionControls.jsx`
+  - Shared Add section / Organize sections controls in My CVs, standalone Create
+    and W1 create/branch-review. Uses the existing controlled orders and draft,
+    save and preview boundaries; it never saves or renders a PDF itself.
+  - Personal information remains fixed before the sections. HipsterCV keeps
+    Contact first in the sidebar and permits movement only within each template
+    column. The UI explains these constraints; unsupported cross-column drops
+    leave both orders unchanged.
+  - Native mouse drag and named Move up/down buttons use the same reorder
+    operation. Focus follows the moved list entry, including at the first/last
+    position, and a polite live region announces its new position and column.
+    Touch disables dragging on the handle; scrolling alone cannot reorder.
+    Buttons have at least 44 x 44 CSS px touch targets.
 
 Save status and PDF freshness are separate: an unsaved edit can already be visible in a
 manually refreshed preview, and a saved CV can still have an outdated PDF. Preview
@@ -178,6 +193,44 @@ switch/new actions remain disabled while changes need saving.
   **44 x 44 CSS px**, and document scroll width no greater than viewport width.
   These checks passed; a min-content grid overflow in the managed workspace was
   fixed. A **390 x 500** reduced viewport also passed to simulate keyboard space.
+
+### Adding and organizing sections validation (issue #39)
+
+- Focused regression:
+  `cd frontend && npm run test:run -- src/components/CvReviewWorkspace.test.jsx src/components/cvNewbie/CvDraftWizard.test.js src/hooks/useW1CvWorkflowStateMachine.test.jsx src/workflow/contracts/w1CvWorkflowContract.test.js`.
+  Covers both template columns, saved order/content, duplicate/unsupported keys,
+  fixed headings, disabled boundary actions and supported missing sections.
+- Build: `cd frontend && npm run build`. There is no separate JavaScript
+  typechecking command. Run the frontend suite with `npm run test:run`.
+- Shared-browser checks at `http://localhost:5173/`:
+  1. In My CVs, hide Interests, open Add section and restore it. Add an entry,
+     hide/restore again and verify its content survives without duplicate
+     sections. In Organize sections, move Summary with Enter/Space and native
+     mouse drag; verify list-entry focus and the announced position.
+  2. Save, reload and reopen the CV. Update the PDF explicitly and check actual
+     PDF text with PDF.js, not just the submitted payload. AwesomeCV preserved
+     Skills before Summary; HipsterCV preserved Interests before Summary in its
+     sidebar and Education before Skills in its main column. Entry content also
+     survived. A cross-column HipsterCV drop changed neither column.
+  3. Repeat at **360 x 800** and **390 x 844 CSS px**. Scroll the Content panel
+     after touch pointer-down on a handle: its draggable property is false and
+     section order stays unchanged. Activate Move down/up via touch-compatible
+     buttons; focus follows the entry. Measured minimum targets were **44 x 44**
+     and document scroll widths were exactly **360** and **390** respectively.
+     Screenshots were inspected; controls use workspace tokens and compact
+     rounded rectangles rather than the legacy pill-button styling.
+  4. Repeat adding/reordering in standalone Create and W1 Create. In Create,
+     edits made no automatic PDF requests; a 21-second observation included
+     the 20-second autosave. A deliberately failed save exposed an alert/retry
+     and kept the preview badge unchanged; retry incremented it by one.
+     Leaving review for step 4 also issued a successful save.
+  5. Enter W1 Branch-Review from a saved source: step 5 opens immediately with
+     **Adapt CV to new job**, and entry/reordering makes no parse/adapt request.
+     Saving and explicit PDF update both succeeded.
+- W1 browser setup temporarily overrode the disabled scraping health flag and
+  supplied a schema-shaped synthetic search result. CV parsing, mapping, saving
+  and PDF rendering used the real local backend. Test routes/cache were removed,
+  the sample CV was restored and the two newly created test CVs were deleted.
   A real on-device software keyboard is not provided by desktop Playwright;
   repeat the last-section/return check on a phone with its keyboard open.
 - Standalone Create: generate a sample CV, save with a unique test ID, edit a

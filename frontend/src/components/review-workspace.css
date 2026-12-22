@@ -720,6 +720,123 @@
   border-bottom: 1px solid var(--chakra-colors-workspace-border);
 }
 
+.workspace-section-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workspace-section-controls details {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.workspace-section-controls details[open] {
+  flex-basis: 100%;
+}
+
+.workspace-section-controls summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--chakra-colors-workspace-border);
+  border-radius: 8px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--chakra-colors-workspace-ink);
+}
+
+.workspace-section-controls summary::-webkit-details-marker {
+  display: none;
+}
+
+.workspace-section-controls details[open] > summary > svg:last-child {
+  transform: rotate(90deg);
+}
+
+.workspace-section-controls :is(button, summary):focus-visible,
+.workspace-section-order-row:focus {
+  outline: 2px solid var(--chakra-colors-workspace-accent);
+  outline-offset: -2px;
+}
+
+.workspace-section-controls button {
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--chakra-colors-workspace-ink);
+}
+
+.workspace-section-controls button:hover:not(:disabled) {
+  background: var(--chakra-colors-workspace-subtle);
+  box-shadow: none;
+}
+
+.workspace-section-add-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.workspace-section-add-list p {
+  flex-basis: 100%;
+}
+
+.workspace-section-order-group h4 {
+  margin: 12px 0 4px;
+}
+
+.workspace-section-order-group ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.workspace-section-order-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px 44px;
+  align-items: center;
+  border-bottom: 1px solid var(--chakra-colors-workspace-border);
+}
+
+.workspace-section-order-row.is-dragged {
+  opacity: 0.5;
+}
+
+.workspace-section-order-row .workspace-section-order-label {
+  padding: 8px 4px;
+  text-align: left;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.workspace-section-grip {
+  cursor: grab;
+}
+
+.workspace-section-order-fixed {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 8px;
+  color: var(--chakra-colors-workspace-muted);
+}
+
+.workspace-section-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .workspace-section-toggle {
   display: flex;
   align-items: center;

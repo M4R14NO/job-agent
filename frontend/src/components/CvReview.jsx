@@ -22,6 +22,7 @@ import {
 } from "../api/llm";
 import { useCvReviewOverwriteDialogController } from "../hooks/useCvDialogsController";
 import OverwriteConfirmationModal from "./OverwriteConfirmationModal";
+import CvSectionControls from "./CvSectionControls";
 
 const DEFAULT_SECTION_ORDER = [
   "summary",
@@ -215,15 +216,14 @@ const normalizeCanonical = (data) => {
 
 const normalizeSectionOrder = (order) => {
   const base = Array.isArray(order) && order.length ? order : DEFAULT_SECTION_ORDER;
-  const filtered = base.filter((section) => SECTION_KEYS.includes(section));
+  const filtered = [...new Set(base.filter((section) => SECTION_KEYS.includes(section)))];
   return filtered.length ? filtered : DEFAULT_SECTION_ORDER;
 };
 
 const normalizeSubsetOrder = (order, allowedKeys, fallback) => {
   const base = Array.isArray(order) ? order : [];
-  const filtered = base.filter((section) => allowedKeys.includes(section));
-  if (filtered.length) return filtered;
-  return fallback.filter((section) => allowedKeys.includes(section));
+  const filtered = [...new Set(base.filter((section) => allowedKeys.includes(section)))];
+  return filtered.length ? filtered : [...new Set(fallback.filter((section) => allowedKeys.includes(section)))];
 };
 
 const normalizeHipsterSectionOrders = ({
@@ -3514,7 +3514,6 @@ export default function CvReview({
                 {[...currentSectionOrder, ...hiddenSectionKeys].map((key) => (
                   <option key={key} value={key}>{sectionLabels[key] || SECTION_LABELS[key]}{enabledSections.has(key) ? "" : " (hidden)"}</option>
                 ))}
-                <option value="all">All sections &amp; order</option>
               </select>
               <button type="button" className="ghost" onClick={() => {
                 setFocusedSection("basics");
@@ -3522,6 +3521,31 @@ export default function CvReview({
               }}>Collapse all</button>
             </div>
           ) : null}
+
+          {workspaceMode && <CvSectionControls
+            labels={sectionLabels}
+            hiddenSections={hiddenSectionKeys}
+            groups={isHipsterTemplate ? [
+              { id: "sidebar", label: "Sidebar", order: hipsterSectionOrders.sidebar },
+              { id: "main", label: "Main content", order: hipsterSectionOrders.main }
+            ] : [{ id: "single", label: "CV", order: sectionOrder }]}
+            onAdd={(key) => {
+              toggleSection(key);
+              setFocusedSection(key);
+              pendingSectionFocus.current = key;
+              setExpandedSections((previous) => ({ ...previous, [key]: true }));
+            }}
+            onReorder={(zone, order) => {
+              if (zone === "single") setSectionOrder(order);
+              else if (zone === "sidebar") applyHipsterOrders(order, hipsterSectionOrders.main);
+              else applyHipsterOrders(hipsterSectionOrders.sidebar, order);
+            }}
+            onEdit={(key) => {
+              setFocusedSection(key);
+              pendingSectionFocus.current = key;
+              setExpandedSections((previous) => ({ ...previous, [key]: true }));
+            }}
+          />}
 
           <div className="sub-card cv-rewrite-card">
             <div className="sub-card-header">
