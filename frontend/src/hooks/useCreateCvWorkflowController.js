@@ -2,6 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { saveCvProfile } from "../api/llm";
 import { buildSaveAndSwitchPayload } from "../workflow/profiles/profilePayloadUtils";
 
+export const createEmptyCvDraftState = () => ({
+  isDirty: false,
+  diff: null,
+  payload: null,
+  sourceProfileId: "",
+  targetProfileId: "",
+  revision: 0,
+  updatedAt: null
+});
+
 export default function useCreateCvWorkflowController({
   isCreateWorkflowMode,
   isManagingProfiles,
@@ -43,6 +53,13 @@ export default function useCreateCvWorkflowController({
   const [saveAttempt, setSaveAttempt] = useState({ profileId: "", status: "", error: "" });
 
   const shouldAutoRenderPdfPreview = !isCreateWorkflowMode && !isManagingProfiles;
+
+  const resetCvDraftState = useCallback(() => {
+    lastAutosaveSnapshotRef.current = "";
+    setManagedBaseline(null);
+    setSaveAttempt({ profileId: "", status: "", error: "" });
+    setCvDraftState(createEmptyCvDraftState());
+  }, [setCvDraftState]);
 
   const clearPreviewTracking = useCallback(() => {
     if (pdfPreviewTimerRef.current) {
@@ -376,6 +393,7 @@ export default function useCreateCvWorkflowController({
     preparePreviewForReview,
     requestOneTimeCreatePreviewRender,
     setAutosaveSnapshotFromPayload,
-    syncAutosaveSnapshotFromCurrentPayload
+    syncAutosaveSnapshotFromCurrentPayload,
+    resetCvDraftState
   };
 }

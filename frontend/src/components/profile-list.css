@@ -55,6 +55,7 @@
 
 .cv-library-search input {
   padding-left: 36px;
+  min-height: 44px;
 }
 
 .cv-library-tools select {
@@ -62,6 +63,7 @@
   min-width: 0;
   flex: 0 1 auto;
   padding: 8px;
+  min-height: 44px;
 }
 
 .cv-library-tools .cv-actions-dropdown {
@@ -97,12 +99,80 @@
 }
 
 .cv-library li {
+  position: relative;
   border-top: 1px solid var(--chakra-colors-workspace-border);
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   padding-inline: 4px;
+}
+
+.cv-library li:has(.cv-library-row-menu) {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+}
+
+.cv-library-select, .cv-library-selection label {
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cv-library-row-menu {
+  align-self: start;
+  padding-top: 8px;
+}
+
+.cv-library-row-menu summary {
+  list-style: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+  border-radius: var(--chakra-radii-md);
+}
+
+.cv-library-row-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.cv-library-row-menu[open] {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  padding: 0;
+}
+
+.cv-library-row-menu[open] summary {
+  position: absolute;
+  top: 8px;
+  right: 4px;
+}
+
+.cv-library-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--chakra-colors-workspace-border);
+  border-radius: var(--chakra-radii-md);
+  margin-bottom: 12px;
+}
+
+.cv-library li .cv-library-row-actions button {
+  min-height: 44px;
+  min-width: 44px;
+  flex: 1 1 110px;
+}
+
+.cv-library li button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cv-library-header button, .cv-library-tools button, .cv-library-empty button, .cv-library-selection button {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .cv-library li button {
@@ -129,6 +199,14 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   flex: 1;
+}
+
+.cv-library li {
+  gap: 4px;
+}
+
+.cv-library-meta {
+  overflow-wrap: anywhere;
 }
 
 .cv-library-name > * {

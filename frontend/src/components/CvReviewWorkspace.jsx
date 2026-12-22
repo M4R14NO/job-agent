@@ -29,12 +29,16 @@ export default function CvReviewWorkspace({
   jobAi,
   preview,
   wizardHeader,
+  initialEditorTab = "content",
   children
 }) {
   const [mobilePane, setMobilePane] = useState("edit");
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [zoom, setZoom] = useState(100);
-  const [editorTab, setEditorTab] = useState("content");
+  const [editorTab, setEditorTab] = useState(initialEditorTab);
+  useEffect(() => {
+    setEditorTab(initialEditorTab);
+  }, [initialEditorTab]);
   const [editorWidth, setEditorWidth] = useState(45);
   const bodyRef = useRef(null);
   const workspaceRef = useRef(null);
@@ -53,6 +57,15 @@ export default function CvReviewWorkspace({
       : tabs[(tabs.indexOf(editorTab) + (event.key === "ArrowRight" ? 1 : 2)) % tabs.length], true);
   };
   const hasDraft = Boolean(profileId);
+  useEffect(() => {
+    if (!saveState?.hasChanges) return undefined;
+    const protectUnsavedChanges = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", protectUnsavedChanges);
+    return () => window.removeEventListener("beforeunload", protectUnsavedChanges);
+  }, [saveState?.hasChanges]);
   useEffect(() => {
     const workspace = workspaceRef.current;
     if (!workspace) return undefined;

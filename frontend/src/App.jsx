@@ -10,7 +10,7 @@ import {
 } from "./api/llm";
 import useCvProfilesController from "./hooks/useCvProfilesController";
 import { useJobDescription } from "./hooks/useJobDescription";
-import useCreateCvWorkflowController from "./hooks/useCreateCvWorkflowController";
+import useCreateCvWorkflowController, { createEmptyCvDraftState } from "./hooks/useCreateCvWorkflowController";
 import usePdfPreviewRender from "./hooks/usePdfPreviewRender";
 import useCvDialogsController from "./hooks/useCvDialogsController";
 import useLayoutInteractionsController from "./hooks/useLayoutInteractionsController";
@@ -27,7 +27,7 @@ import {
   contextFromProfile,
   contextSnapshotFromProfile
 } from "./workflow/profiles/profileContextUtils";
-import { buildSaveAndSwitchPayload } from "./workflow/profiles/profilePayloadUtils";
+import { applyTemplateDesign, buildSaveAndSwitchPayload } from "./workflow/profiles/profilePayloadUtils";
 import SearchFilters from "./components/SearchFilters";
 import CreateCvView from "./components/CreateCvView";
 import JobSearchCreateCvWorkflowView from "./components/workflows/JobSearchCreateCvWorkflowView";
@@ -104,18 +104,11 @@ export default function App() {
   const [applicationContext, setApplicationContext] = useState(EMPTY_APPLICATION_CONTEXT);
   const [loadedProfileSnapshot, setLoadedProfileSnapshot] = useState(createEmptyLoadedProfileSnapshot);
   const [isUploadingProfileImage, setIsUploadingProfileImage] = useState(false);
-  const [cvDraftState, setCvDraftState] = useState({
-    isDirty: false,
-    diff: null,
-    payload: null,
-    sourceProfileId: "",
-    targetProfileId: "",
-    revision: 0,
-    updatedAt: null
-  });
+  const [cvDraftState, setCvDraftState] = useState(createEmptyCvDraftState);
   const [activeView, setActiveView] = useState("find");
   const [isScrapingEnabled, setIsScrapingEnabled] = useState(true);
   const [createMode, setCreateMode] = useState("newbie");
+  const [libraryRequest, setLibraryRequest] = useState(0);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [cvPreviewPayload, setCvPreviewPayload] = useState(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState(null);
@@ -149,6 +142,7 @@ export default function App() {
     initializeJobCvContext,
     handleSelectJob,
     handleChooseCreateJobCv,
+    handleStartStandaloneCv,
     handleChooseBranchJobCv,
     handleBackToResults,
     handleSetView,
@@ -280,29 +274,7 @@ export default function App() {
   const applyTemplateThemeToPayload = (payload, templateId) => {
     const key = templateId || "awesomecv";
     const color = resolveTemplateThemeColor(key);
-    if (!payload || !color) return payload;
-    const hex = color.replace("#", "");
-    if (key === "hipstercv") {
-      return {
-        ...payload,
-        accent_color_hex: hex,
-        show_profile_image: applicationContext?.show_profile_image !== false,
-        header_text_align: applicationContext?.header_text_align || "right",
-        header_title_size: applicationContext?.header_title_size || "Huge",
-        header_subtitle_size: applicationContext?.header_subtitle_size || "Large"
-      };
-    }
-    if (key === "awesomecv") {
-      return {
-        ...payload,
-        awesome_color_hex: hex,
-        show_profile_image: applicationContext?.show_profile_image !== false
-      };
-    }
-    return {
-      ...payload,
-      show_profile_image: applicationContext?.show_profile_image !== false
-    };
+    return applyTemplateDesign(payload, key, applicationContext, color);
   };
 
   const { __source_profile_id: previewSourceId, ...templatePayload } = cvPreviewPayload || {};
@@ -355,6 +327,8 @@ export default function App() {
     isProfileBulkActionBusy,
     loadProfiles,
     handleDeleteProfiles,
+    handleDuplicateProfile,
+    handleDownloadProfilePdf,
     handleExportProfiles,
     handleImportProfiles
   } = useCvProfilesController({
@@ -420,7 +394,7 @@ export default function App() {
         const scrapingEnabled = health?.scraping_enabled !== false;
         setIsScrapingEnabled(scrapingEnabled);
         if (!scrapingEnabled) {
-          handleSetView("create");
+          handleStartStandaloneCv();
           setCreateMode("newbie");
         }
       } catch (_err) {
@@ -582,6 +556,7 @@ export default function App() {
     setPdfPreviewUrl(null);
     setPendingPreviewSaveCount(0);
     clearPreviewTracking();
+    resetCvDraftState();
   };
   clearCreatePreviewStateRef.current = clearCreatePreviewState;
 
@@ -704,7 +679,8 @@ export default function App() {
     preparePreviewForReview,
     requestOneTimeCreatePreviewRender,
     setAutosaveSnapshotFromPayload,
-    syncAutosaveSnapshotFromCurrentPayload
+    syncAutosaveSnapshotFromCurrentPayload,
+    resetCvDraftState
   } = useCreateCvWorkflowController({
     isCreateWorkflowMode,
     isManagingProfiles,
@@ -948,6 +924,7 @@ export default function App() {
   const panelTitle = selectedJob?.title || (cvReview ? "CV editor" : "Job detail");
   const panelEyebrow = selectedJob ? "Job detail" : "CV editor";
   const showActionsPanel = activeJobAction !== "none";
+  const hasActiveUnsavedReview = Boolean(cvReview && saveState.hasChanges && (!isFindView || selectedJob));
   const showJobCvEntryPanel = activeJobAction === "cv";
   const showJobCoverPanel = activeJobAction === "cover";
   const showActionSwitcher = activeJobAction !== "none";
@@ -1050,8 +1027,9 @@ export default function App() {
 
   const createCvViewModel = {
     onLmTimeoutChange: setLmTimeout,
-    onBackToLibrary: () => { handleSetView("create"); setCreateMode("advanced"); },
-    onStartNewCv: () => { handleSetView("create"); setCreateMode("newbie"); },
+    onBackToLibrary: () => { handleSetView("create"); setCreateMode("advanced"); setLibraryRequest((value) => value + 1); },
+    libraryRequest,
+    onStartNewCv: () => { handleStartStandaloneCv(); setCreateMode("newbie"); },
     isNewbieCreateMode,
     cvTemplateId,
     onTemplateIdChange: handleTemplateIdChange,
@@ -1099,6 +1077,9 @@ export default function App() {
     onSelectedProfileIdChange: setSelectedProfileId,
     onProfileRowSelect: handleProfileRowSelect,
     onDeleteProfiles: handleDeleteProfiles,
+    onDuplicateProfile: handleDuplicateProfile,
+    onDownloadProfilePdf: handleDownloadProfilePdf,
+    onRetryProfiles: loadProfiles,
     onExportProfiles: handleExportProfiles,
     onImportProfiles: handleImportProfiles,
     onUpdateProfileCvText: handleUpdateApplicationProfileData,
@@ -1202,6 +1183,7 @@ export default function App() {
             <button
               type="button"
               className={`rail-button ${isFindView ? "is-active" : ""}`}
+              disabled={hasActiveUnsavedReview}
               onClick={() => handleSetView("find")}
             >
               <span className="rail-icon"><Search size={19} aria-hidden="true" /></span>
@@ -1211,6 +1193,7 @@ export default function App() {
           <button
             type="button"
             className={`rail-button ${!isFindView && createMode === "newbie" ? "is-active" : ""}`}
+            disabled={hasActiveUnsavedReview}
             onClick={() => {
               handleSetView("create");
               setCreateMode("newbie");
@@ -1222,13 +1205,15 @@ export default function App() {
           <button
             type="button"
             className={`rail-button ${!isFindView && createMode === "advanced" ? "is-active" : ""}`}
+            disabled={hasActiveUnsavedReview && (isFindView || createMode !== "advanced")}
             onClick={() => {
               handleSetView("create");
               setCreateMode("advanced");
+              setLibraryRequest((value) => value + 1);
             }}
           >
             <span className="rail-icon"><FolderOpen size={19} aria-hidden="true" /></span>
-            <span>Manage profiles</span>
+            <span>My CVs</span>
           </button>
           {isFindView && (
             <button

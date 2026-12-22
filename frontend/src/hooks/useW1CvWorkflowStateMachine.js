@@ -125,18 +125,19 @@ export default function useW1CvWorkflowStateMachine(options = {}) {
     setJobCvEntryStepState(W1_CV_ENTRY_STEP.CHOICE);
   }, [clearReviewArtifacts, setActiveView, setSelectedJob]);
 
-  const handleChooseCreateJobCv = useCallback(() => {
+  const resetCvDraftContext = useCallback((job = null) => {
     const mergedContext = {
       ...emptyApplicationContext,
-      company: selectedJob?.company || "",
+      company: job?.company || "",
       application_status: "",
       application_date: "",
-      job_title: selectedJob?.title || "",
-      job_description: selectedJob?.description || "",
-      job_url: selectedJob?.job_url || ""
+      job_title: job?.title || "",
+      job_description: job?.description || "",
+      job_url: job?.job_url || ""
     };
 
-    setJobCvEntryStepState(W1_CV_ENTRY_STEP.CREATE);
+    clearCreatePreviewStateRef?.current?.();
+    clearReviewArtifacts();
     setSelectedProfileId?.("");
     setNewProfileId?.("");
     setResumeText?.("");
@@ -148,7 +149,8 @@ export default function useW1CvWorkflowStateMachine(options = {}) {
   }, [
     createEmptyLoadedProfileSnapshot,
     emptyApplicationContext,
-    selectedJob,
+    clearCreatePreviewStateRef,
+    clearReviewArtifacts,
     setApplicationContext,
     setCvReview,
     setDraftProfileId,
@@ -158,6 +160,19 @@ export default function useW1CvWorkflowStateMachine(options = {}) {
     setResumeText,
     setSelectedProfileId
   ]);
+
+  const handleChooseCreateJobCv = useCallback(() => {
+    resetCvDraftContext(selectedJob);
+    setJobCvEntryStepState(W1_CV_ENTRY_STEP.CREATE);
+  }, [resetCvDraftContext, selectedJob]);
+
+  const handleStartStandaloneCv = useCallback(() => {
+    resetCvDraftContext();
+    setSelectedJob?.(null);
+    setActiveView?.("create");
+    setIsSidebarOpen?.(false);
+    resetW1CvWorkflow();
+  }, [resetCvDraftContext, resetW1CvWorkflow, setActiveView, setIsSidebarOpen, setSelectedJob]);
 
   const handleChooseBranchJobCv = useCallback(() => {
     setJobCvEntryStepState(W1_CV_ENTRY_STEP.BRANCH);
@@ -215,6 +230,7 @@ export default function useW1CvWorkflowStateMachine(options = {}) {
     initializeJobCvContext,
     handleSelectJob,
     handleChooseCreateJobCv,
+    handleStartStandaloneCv,
     handleChooseBranchJobCv,
     handleBackToResults,
     handleSetView,
@@ -232,6 +248,7 @@ export default function useW1CvWorkflowStateMachine(options = {}) {
     initializeJobCvContext,
     handleSelectJob,
     handleChooseCreateJobCv,
+    handleStartStandaloneCv,
     handleChooseBranchJobCv,
     handleBackToResults,
     handleSetView,

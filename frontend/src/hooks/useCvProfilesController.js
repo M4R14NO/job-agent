@@ -3,8 +3,12 @@ import {
   deleteCvProfile,
   getCvProfile,
   listCvProfiles,
+  previewCvMapping,
+  renderCvFromTemplate,
   saveCvProfile
 } from "../api/llm";
+import { buildNextVersionedProfileId } from "../workflow/profiles/profileIdUtils";
+import { applyTemplateDesign, buildLineageFields } from "../workflow/profiles/profilePayloadUtils";
 
 const DEFAULT_CANONICAL_SCHEMA_VERSION = "v1";
 
@@ -111,6 +115,71 @@ export default function useCvProfilesController(options = {}) {
       setIsProfileBulkActionBusy(false);
     }
   }, [handleProfilesDeletedFromSearch, loadProfiles, onDeletedActiveProfile, selectedProfileId, setCvEntryError, setCvProfiles]);
+
+  const handleDuplicateProfile = useCallback(async (profile) => {
+    setIsProfileBulkActionBusy(true);
+    setCvEntryError?.("");
+    try {
+      const source = await getCvProfile(profile.profile_id);
+      const listed = await listCvProfiles();
+      const nextId = buildNextVersionedProfileId({
+        profileId: source.profile_id,
+        existingIds: listed.profiles.map(({ profile_id }) => profile_id)
+      });
+      const { created_at, updated_at, ...sourcePayload } = source;
+      const copy = await saveCvProfile(nextId, {
+        ...sourcePayload,
+        profile_id: nextId,
+        revision: 0,
+        ...buildLineageFields({ sourceProfile: source, nextProfileId: nextId, branchReason: "duplicate" })
+      });
+      setCvProfiles((previous) => [copy, ...previous]);
+    } catch (err) {
+      setCvEntryError?.(err instanceof Error ? err.message : "Could not duplicate the CV. Please retry.");
+    } finally {
+      setIsProfileBulkActionBusy(false);
+    }
+  }, [setCvEntryError, setCvProfiles]);
+
+  const handleDownloadProfilePdf = useCallback(async (profile) => {
+    setIsProfileBulkActionBusy(true);
+    setCvEntryError?.("");
+    try {
+      const source = await getCvProfile(profile.profile_id);
+      const mapping = await previewCvMapping({
+        data: source.data,
+        template_id: source.template_id,
+        doc_type: "resume",
+        job_title: source.job_title || "",
+        company: source.company,
+        job_description: source.job_description || "",
+        job_url: source.job_url,
+        output_language: source.audit?.output_language || source.audit?.final_template_payload?.output_language || "english",
+        section_order: source.section_order,
+        section_labels: source.section_labels,
+        sidebar_section_order: source.sidebar_section_order,
+        main_section_order: source.main_section_order,
+        mapping_mode: "deterministic"
+      });
+      const { blob, filename } = await renderCvFromTemplate({
+        payload: applyTemplateDesign(mapping.payload, source.template_id, source, source.theme_color),
+        template_id: source.template_id,
+        doc_type: "resume"
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename || `${source.profile_id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setCvEntryError?.(err instanceof Error ? err.message : "Could not download the PDF. Please retry.");
+    } finally {
+      setIsProfileBulkActionBusy(false);
+    }
+  }, [setCvEntryError]);
 
   const handleExportProfiles = useCallback(async (profileIds = []) => {
     const ids = Array.from(new Set((profileIds || []).filter(Boolean)));
@@ -291,6 +360,8 @@ export default function useCvProfilesController(options = {}) {
     isProfileBulkActionBusy,
     loadProfiles,
     handleDeleteProfiles,
+    handleDuplicateProfile,
+    handleDownloadProfilePdf,
     handleExportProfiles,
     handleImportProfiles
   }), [
@@ -299,6 +370,8 @@ export default function useCvProfilesController(options = {}) {
     isProfileBulkActionBusy,
     loadProfiles,
     handleDeleteProfiles,
+    handleDuplicateProfile,
+    handleDownloadProfilePdf,
     handleExportProfiles,
     handleImportProfiles
   ]);
