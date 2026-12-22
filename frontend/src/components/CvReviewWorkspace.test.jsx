@@ -14,6 +14,42 @@ const render = (element) => renderToStaticMarkup(<ChakraProvider value={system}>
 const workspace = (props) => render(<CvReviewWorkspace profileId="example-cv" onSave={() => {}} {...props} />);
 
 describe("shared review workspace", () => {
+  it("offers adding and accessible ordering without duplicating supported sections", () => {
+    const markup = render(<CvReview workspaceMode templateId="hipstercv" canonical={{
+      profile_id: "sections-cv",
+      sidebar_section_order: ["summary", "summary", "languages"],
+      main_section_order: ["education", "experience"],
+      data: { summary: "Engineer" }
+    }} />);
+    expect(markup).toContain("Add section");
+    expect(markup).toContain("Organize sections");
+    expect(markup).toContain('aria-label="Move Summary down"');
+    expect(markup).toContain('aria-label="Move Education up"');
+    expect(markup).toContain('aria-live="polite"');
+    expect(markup).toContain("Sections stay in their template column");
+    expect(markup).toContain("Personal information");
+    expect(markup).toContain("Fixed");
+    expect(markup.match(/data-section-key="summary"/g)).toHaveLength(1);
+    expect(markup).toContain('aria-label="Add Interests section"');
+    expect(markup).not.toContain('aria-label="Add Summary section"');
+  });
+  it("keeps saved AwesomeCV order and content while offering only missing supported sections", () => {
+    const markup = render(<CvReview workspaceMode templateId="awesomecv" canonical={{
+      profile_id: "ordered-cv",
+      section_order: ["education", "summary", "education", "unsupported"],
+      data: { summary: "Reliable services", education: [{ degree: "MSc" }], interests: [{ name: "Hiking" }] }
+    }} />);
+    expect(markup.indexOf('data-section-key="education"')).toBeLessThan(markup.indexOf('data-section-key="summary"'));
+    expect(markup.match(/data-section-key="education"/g)).toHaveLength(1);
+    expect(markup).not.toContain('data-section-key="unsupported"');
+    expect(markup).toMatch(/aria-label="Move Education up" disabled=""/);
+    expect(markup).toMatch(/aria-label="Move Summary down" disabled=""/);
+    expect(markup).toContain('aria-label="Add Interests section"');
+    expect(markup).not.toContain('aria-label="Add Education section"');
+    expect(markup).toContain('value="MSc"');
+    expect(markup).toContain("Reliable services");
+    expect(markup).not.toContain("All sections &amp; order");
+  });
   it("offers compact section navigation and counts before mapping is ready", () => {
     const markup = render(<CvReview workspaceMode templateId="awesomecv" canonical={{
       profile_id: "compact-cv",
@@ -38,7 +74,8 @@ describe("shared review workspace", () => {
       profile_id: "compact-cv",
       data: { first_name: "Alex", phone: "+49 123", location: "Berlin" }
     }} />);
-    const details = markup.slice(markup.indexOf('<details class="personal-additional-details'), markup.indexOf("</details>"));
+    const start = markup.indexOf('<details class="personal-additional-details');
+    const details = markup.slice(start, markup.indexOf("</details>", start));
     expect(details).toContain("Additional details");
     expect(details).not.toContain('open=""');
     expect(details).toContain('value="+49 123"');

@@ -22,6 +22,7 @@ import {
 } from "../api/llm";
 import { useCvReviewOverwriteDialogController } from "../hooks/useCvDialogsController";
 import OverwriteConfirmationModal from "./OverwriteConfirmationModal";
+import CvSectionControls from "./CvSectionControls";
 
 const DEFAULT_SECTION_ORDER = [
   "summary",
@@ -215,15 +216,14 @@ const normalizeCanonical = (data) => {
 
 const normalizeSectionOrder = (order) => {
   const base = Array.isArray(order) && order.length ? order : DEFAULT_SECTION_ORDER;
-  const filtered = base.filter((section) => SECTION_KEYS.includes(section));
+  const filtered = [...new Set(base.filter((section) => SECTION_KEYS.includes(section)))];
   return filtered.length ? filtered : DEFAULT_SECTION_ORDER;
 };
 
 const normalizeSubsetOrder = (order, allowedKeys, fallback) => {
   const base = Array.isArray(order) ? order : [];
-  const filtered = base.filter((section) => allowedKeys.includes(section));
-  if (filtered.length) return filtered;
-  return fallback.filter((section) => allowedKeys.includes(section));
+  const filtered = [...new Set(base.filter((section) => allowedKeys.includes(section)))];
+  return filtered.length ? filtered : [...new Set(fallback.filter((section) => allowedKeys.includes(section)))];
 };
 
 const normalizeHipsterSectionOrders = ({
@@ -3428,6 +3428,12 @@ export default function CvReview({
     );
   };
 
+  const openWorkspaceSection = (key) => {
+    setFocusedSection(key);
+    pendingSectionFocus.current = key;
+    setExpandedSections((previous) => ({ ...previous, [key]: true }));
+  };
+
   return (
     <div className={`panel-card cv-editor${readOnly ? " is-readonly" : ""}`}>
       {!workspaceMode && <div className="panel-header">
@@ -3500,21 +3506,13 @@ export default function CvReview({
             <div className="workspace-section-picker">
               <label htmlFor={`${fieldId}-section`}>Jump to section</label>
               <select id={`${fieldId}-section`} aria-label="Jump to section" value=""
-                onChange={(event) => {
-                  const key = event.target.value;
-                  setFocusedSection(key);
-                  if (key !== "all") {
-                    pendingSectionFocus.current = key;
-                    setExpandedSections((previous) => ({ ...previous, [key]: true }));
-                  }
-                }}>
+                onChange={(event) => openWorkspaceSection(event.target.value)}>
                 <option value="" disabled>Jump to section...</option>
                 <option value="basics">Personal information</option>
                 {isHipsterTemplate ? <option value="contact">Contact heading</option> : null}
                 {[...currentSectionOrder, ...hiddenSectionKeys].map((key) => (
                   <option key={key} value={key}>{sectionLabels[key] || SECTION_LABELS[key]}{enabledSections.has(key) ? "" : " (hidden)"}</option>
                 ))}
-                <option value="all">All sections &amp; order</option>
               </select>
               <button type="button" className="ghost" onClick={() => {
                 setFocusedSection("basics");
@@ -3522,6 +3520,25 @@ export default function CvReview({
               }}>Collapse all</button>
             </div>
           ) : null}
+
+          {workspaceMode && <CvSectionControls
+            labels={sectionLabels}
+            hiddenSections={hiddenSectionKeys}
+            groups={isHipsterTemplate ? [
+              { id: "sidebar", label: "Sidebar", order: hipsterSectionOrders.sidebar },
+              { id: "main", label: "Main content", order: hipsterSectionOrders.main }
+            ] : [{ id: "single", label: "CV", order: sectionOrder }]}
+            onAdd={(key) => {
+              toggleSection(key);
+              openWorkspaceSection(key);
+            }}
+            onReorder={(zone, order) => {
+              if (zone === "single") setSectionOrder(order);
+              else if (zone === "sidebar") applyHipsterOrders(order, hipsterSectionOrders.main);
+              else applyHipsterOrders(hipsterSectionOrders.sidebar, order);
+            }}
+            onEdit={openWorkspaceSection}
+          />}
 
           <div className="sub-card cv-rewrite-card">
             <div className="sub-card-header">
