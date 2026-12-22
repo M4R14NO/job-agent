@@ -40,6 +40,35 @@ Required invariants:
 ## Create-flow preview/autosave domain
 - `frontend/src/hooks/useCreateCvWorkflowController.js`
   - Owns preview orchestration and autosave policy behavior.
+  - Exposes save status, save errors, and explicit save/retry through the same autosave operation.
+  - Saves every 20 seconds and on step leave; editing during an in-flight save remains pending.
+
+## Shared review workspace and design system
+- `frontend/src/theme.js`
+  - Chakra system with shared typography, button shape, and semantic `workspace.*` color tokens.
+  - Use these tokens rather than introducing a second UI library or separate palettes.
+- `frontend/src/components/CvReviewWorkspace.jsx`
+  - Shared review shell for standalone Create CV and W1 create/branch-review.
+  - Owns the document header, save/preview status, explicit preview and download actions, and narrow-screen Edit/PDF view switch.
+  - Keeps both panes mounted when switching mobile views so edits are not lost.
+  - The shared wizard also keeps review mounted while other steps are visible, preventing stale remounts during step-leave autosaves.
+  - The wizard keeps the selected step visible when its horizontal stepper resizes.
+- `frontend/src/components/review-workspace.css`
+  - Scoped workspace layout and styling; the desktop editor scrolls independently of the PDF.
+- `frontend/src/components/CvReview.jsx`
+  - In workspace mode, supports focused section editing and an all-sections view for ordering.
+  - Discards outdated mapping responses so late previews cannot overwrite newer edits.
+  - Existing profile-management and read-only review modes retain their advanced layout.
+
+Save status and PDF freshness are separate: an unsaved edit can already be visible in a
+manually refreshed preview, and a saved CV can still have an outdated PDF. Preview
+freshness compares the current render request with the successfully rendered request.
+The numeric preview badge counts successful saves only. Rendering or download errors
+appear in the shared workspace; AI generation/adaptation remains an explicit action.
+
+The five-step wizard and W1 transition contract are unchanged. Manage profiles remains
+the advanced entry point; its existing editor layout is an intentional first-pass
+exception to the guided workspace redesign.
 
 ## Profile domain
 - `frontend/src/hooks/useCvProfilesController.js`

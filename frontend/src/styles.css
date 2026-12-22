@@ -1,8 +1,8 @@
 :root {
   color-scheme: light;
-  font-family: "Space Grotesk", system-ui, sans-serif;
-  background: radial-gradient(circle at top, #ffefcf 0%, #f4f7ff 45%, #ffffff 100%);
-  color: #1a1a1a;
+  font-family: var(--chakra-fonts-body);
+  background: var(--chakra-colors-workspace-canvas);
+  color: var(--chakra-colors-workspace-ink);
 }
 
 * {
@@ -16,6 +16,14 @@ body {
 
 .app-shell {
   min-height: 100vh;
+}
+
+.app-grid {
+  grid-template-columns: 72px minmax(0, 1fr);
+}
+
+.app-grid.is-find {
+  grid-template-columns: 72px var(--sidebar-width) minmax(0, 1fr);
 }
 
 .auth-gate-shell {
@@ -111,13 +119,12 @@ body {
 }
 
 .rail-button.is-active {
-  background: #fff2dd;
-  color: #8a3b00;
+  background: var(--chakra-colors-workspace-subtle);
+  color: var(--chakra-colors-workspace-accent);
 }
 
 .rail-logout {
-  background: #fff4f2;
-  color: #942400;
+  color: var(--chakra-colors-workspace-muted);
 }
 
 .rail-toggle {
@@ -127,6 +134,8 @@ body {
 
 .rail-icon {
   font-size: 18px;
+  display: flex;
+  justify-content: center;
 }
 
 .app-sidebar-wrap {
@@ -271,12 +280,14 @@ body {
 .create-layout {
   display: grid;
   gap: 24px;
+  min-width: 0;
 }
 
 .cv-newbie-flow {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 .cv-stepper-shell {
@@ -348,7 +359,7 @@ body {
   border-color: #2563eb;
   border-top-color: #2563eb;
   background: #eff6ff;
-  box-shadow: 0 0 0 1px #60a5fa, 0 8px 20px rgba(37, 99, 235, 0.16);
+  box-shadow: none;
 }
 
 .cv-step.is-active:hover {
@@ -406,6 +417,25 @@ body {
   display: grid;
   gap: 16px;
   margin-top: 0;
+  min-width: 0;
+}
+
+.cv-newbie-flow.is-review > .cv-step-card {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.cv-newbie-flow .cv-step-actions button {
+  border-radius: var(--chakra-radii-lg);
+  box-shadow: none;
+  min-height: 40px;
+}
+
+.cv-newbie-flow .cv-step-next.secondary {
+  background: var(--chakra-colors-workspace-surface);
+  color: var(--chakra-colors-workspace-ink);
+  border: 1px solid var(--chakra-colors-workspace-border);
 }
 
 .cv-step-card-header {
@@ -441,6 +471,7 @@ body {
   display: inline-flex;
   gap: 12px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 .cv-step-next {
@@ -3998,8 +4029,9 @@ body.modal-open .pdf-preview-iframe {
     font-size: 36px;
   }
 
-  .app-shell > .chakra-grid {
-    grid-template-columns: 1fr;
+  .app-grid,
+  .app-grid.is-find {
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
 
@@ -4045,7 +4077,33 @@ body.modal-open .pdf-preview-iframe {
   }
 
   .app-main {
-    padding: 24px 18px 48px;
+    padding: 16px 12px 32px;
+  }
+
+  .cv-step-card {
+    padding: 16px;
+  }
+
+  .cv-step-header-note {
+    max-width: 100%;
+  }
+
+  .rail-button {
+    align-content: center;
+    justify-items: center;
+    min-height: 48px;
+    flex: 1;
+  }
+
+  .app-rail {
+    padding: 8px;
+    gap: 4px;
+  }
+
+  .panel-column,
+  .panel-body,
+  .cv-flow-choice-card {
+    min-width: 0;
   }
 
   .hero {

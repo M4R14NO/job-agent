@@ -203,7 +203,8 @@ export function PdfPreviewCard({
   onDownload,
   disabled = false,
   disabledReason = "",
-  unsyncedSaveCount = 0
+  unsyncedSaveCount = 0,
+  workspaceMode = false
 }) {
   const previewSrc = (() => {
     if (!pdfUrl) return "";
@@ -233,7 +234,7 @@ export function PdfPreviewCard({
       <div className="panel-header">
         <div>
           <p className="eyebrow">PDF preview</p>
-          <h2>Rendered CV</h2>
+          <h2>{workspaceMode ? "Preview & design" : "Rendered CV"}</h2>
         </div>
         <div className="pdf-preview-actions">
           <div className="pdf-preview-controls-row">
@@ -247,7 +248,7 @@ export function PdfPreviewCard({
                   onChange={(event) => onTemplateIdChange(event.target.value)}
                   aria-label="Template"
                   disabled={disabled}
-                  onKeyDown={handleTemplateKeyDown}
+                  onKeyDown={workspaceMode ? undefined : handleTemplateKeyDown}
                 >
                   <option value="awesomecv">AwesomeCV</option>
                   <option value="hipstercv">HipsterCV</option>
@@ -290,7 +291,7 @@ export function PdfPreviewCard({
                 </button>
               </div>
             )}
-            <button
+            {!workspaceMode ? <><button
               id="pdf-update-preview-button"
               type="button"
               className="secondary btn-sm pdf-icon-only-button pdf-update-button"
@@ -315,7 +316,7 @@ export function PdfPreviewCard({
               title={disabled ? disabledReason : (!pdfUrl ? "Render a preview first" : (isDownloading ? "Downloading PDF" : "Save PDF"))}
             >
               <Download size={14} />
-            </button>
+            </button></> : null}
           </div>
           {templateId === "hipstercv" && (
             <div className="pdf-preview-hipster-controls-row">

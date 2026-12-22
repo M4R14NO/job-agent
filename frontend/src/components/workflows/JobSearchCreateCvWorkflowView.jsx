@@ -2,6 +2,7 @@ import { JobActionsCard, JobDetailsCard, PdfPreviewCard } from "../JobModal";
 import CvEntry from "../CvEntry";
 import CvReview from "../CvReview";
 import CvDraftWizard from "../cvNewbie/CvDraftWizard";
+import CvReviewWorkspace from "../CvReviewWorkspace";
 
 export default function JobSearchCreateCvWorkflowView({ viewModel }) {
   const {
@@ -69,6 +70,10 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
     handleUpdatePdfPreview,
     handleDownloadPdf,
     pendingPreviewSaveCount,
+    previewIsStale,
+    saveState,
+    onSave,
+    pdfError,
     handleReviewResizeStart,
     selectedModel,
     lmTimeout,
@@ -194,13 +199,26 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                       onBeforeStepLeave={onBeforeStepLeave}
                       branchReviewMode={isJobCvBranchReviewStep}
                       reviewContent={(
-                        <div
-                          ref={reviewLayoutRef}
-                          className="panel-review-layout is-resizable"
-                          style={reviewLayoutStyle}
-                        >
-                          <div ref={reviewSectionRef} className="panel-review-pane panel-review-pane-preview">
+                        <CvReviewWorkspace
+                          profileId={cvReview ? cvReview.canonical?.profile_id || cvReview.initialProfileId || "Untitled CV" : ""}
+                          jobTitle={applicationContext.job_title || selectedJob?.title}
+                          saveState={saveState}
+                          onSave={onSave}
+                          pdfUrl={pdfPreviewUrl}
+                          isGenerating={isPdfGenerating}
+                          isDownloading={isPdfDownloading}
+                          onUpdatePreview={handleUpdatePdfPreview}
+                          onDownload={handleDownloadPdf}
+                          pendingPreviewSaveCount={pendingPreviewSaveCount}
+                          previewIsStale={previewIsStale}
+                          pdfError={pdfError}
+                          layoutRef={reviewLayoutRef}
+                          layoutStyle={reviewLayoutStyle}
+                          previewRef={reviewSectionRef}
+                          onResizeStart={handleReviewResizeStart}
+                          preview={(
                             <PdfPreviewCard
+                              workspaceMode
                               pdfUrl={pdfPreviewUrl}
                               isGenerating={isPdfGenerating}
                               isDownloading={isPdfDownloading}
@@ -223,18 +241,11 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                               disabled={!cvReview}
                               disabledReason="Generate a draft to enable preview."
                             />
-                          </div>
-                          <div
-                            className="panel-review-divider"
-                            role="separator"
-                            aria-orientation="vertical"
-                            aria-label="Resize preview and editor panels"
-                            title="Drag to resize preview and editor"
-                            onMouseDown={handleReviewResizeStart}
-                          />
-                          <div className="panel-review-pane panel-review-pane-editor">
+                          )}
+                        >
                             {cvReview ? (
                               <CvReview
+                                workspaceMode
                                 canonical={cvReview.canonical}
                                 job={cvReview.job}
                                 templateId={cvReview.templateId}
@@ -252,13 +263,8 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                                 onClearProfileImage={handleClearProfileImage}
                                 isUploadingProfileImage={isUploadingProfileImage}
                               />
-                            ) : (
-                              <div className="panel-card panel-empty panel-disabled">
-                                <p className="helper">Generate a draft to unlock CV preview and editing.</p>
-                              </div>
-                            )}
-                          </div>
-                        </div>
+                            ) : null}
+                        </CvReviewWorkspace>
                       )}
                       initialStep={isJobCvBranchReviewStep ? "review" : "template"}
                     />

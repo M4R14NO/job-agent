@@ -34,6 +34,7 @@ import FindJobsView from "./components/FindJobsView";
 import CvIdModal from "./components/CvIdModal";
 import OverwriteConfirmationModal from "./components/OverwriteConfirmationModal";
 import { Box, Grid, GridItem } from "@chakra-ui/react";
+import { FileText, FolderOpen, LogOut, Search, SlidersHorizontal } from "lucide-react";
 
 const SIDEBAR_WIDTH_KEY = "job-agent:sidebar-width";
 const SIDEBAR_MIN_WIDTH = 360;
@@ -117,8 +118,10 @@ export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [cvPreviewPayload, setCvPreviewPayload] = useState(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState(null);
+  const [renderedPdfFingerprint, setRenderedPdfFingerprint] = useState("");
   const [isPdfGenerating, setIsPdfGenerating] = useState(false);
   const [isPdfDownloading, setIsPdfDownloading] = useState(false);
+  const [pdfError, setPdfError] = useState(null);
   const [pendingPreviewSaveCount, setPendingPreviewSaveCount] = useState(0);
   const [cvThemeColors, setCvThemeColors] = useState(DEFAULT_TEMPLATE_THEME_COLORS);
   const [authEnabled, setAuthEnabled] = useState(false);
@@ -301,6 +304,15 @@ export default function App() {
       show_profile_image: applicationContext?.show_profile_image !== false
     };
   };
+
+  const { __source_profile_id: previewSourceId, ...templatePayload } = cvPreviewPayload || {};
+  const pdfRenderRequest = cvReview && cvPreviewPayload ? {
+    payload: applyTemplateThemeToPayload(templatePayload, cvReview.templateId || "awesomecv"),
+    template_id: cvReview.templateId || "awesomecv",
+    doc_type: cvReview.docType || "resume"
+  } : null;
+  const pdfFingerprint = pdfRenderRequest ? JSON.stringify(pdfRenderRequest) : "";
+  const previewIsStale = Boolean(pdfPreviewUrl) && pdfFingerprint !== renderedPdfFingerprint;
 
   const defaultRerankTopN = (() => {
     const total = response?.jobs?.length ?? resultsWanted;
@@ -503,34 +515,35 @@ export default function App() {
   };
 
   const handleUpdatePdfPreview = async () => {
-    if (!cvPreviewPayload || !cvReview) return;
+    if (!pdfRenderRequest || !cvReview) return;
     const requestVersion = ++pdfPreviewRequestVersionRef.current;
     const activeProfileId = cvReview?.canonical?.profile_id || cvReview?.initialProfileId || "default";
-    if (cvPreviewPayload.__source_profile_id && cvPreviewPayload.__source_profile_id !== activeProfileId) {
+    if (previewSourceId && previewSourceId !== activeProfileId) {
       return;
     }
-    const { __source_profile_id, ...templatePayload } = cvPreviewPayload;
-    const themedPayload = applyTemplateThemeToPayload(templatePayload, cvReview.templateId || "awesomecv");
     if (pdfPreviewUrl) {
       URL.revokeObjectURL(pdfPreviewUrl);
       setPdfPreviewUrl(null);
     }
     setIsPdfGenerating(true);
+    setPdfError(null);
     try {
-      const { blob } = await renderCvFromTemplate({
-        payload: themedPayload,
-        template_id: cvReview.templateId || "awesomecv",
-        doc_type: cvReview.docType || "resume"
-      });
+      const { blob } = await renderCvFromTemplate(pdfRenderRequest);
       const url = URL.createObjectURL(blob);
       if (requestVersion !== pdfPreviewRequestVersionRef.current) {
         URL.revokeObjectURL(url);
         return;
       }
       setPdfPreviewUrl(url);
+      setRenderedPdfFingerprint(pdfFingerprint);
       setPendingPreviewSaveCount(0);
     } catch (err) {
-      // silently fail — error is visible in CvReview
+      if (requestVersion === pdfPreviewRequestVersionRef.current) {
+        setPdfError({
+          profileId: activeProfileId,
+          message: err instanceof Error ? err.message : "Could not update the PDF preview. Please retry."
+        });
+      }
     } finally {
       if (requestVersion === pdfPreviewRequestVersionRef.current) {
         setIsPdfGenerating(false);
@@ -539,20 +552,15 @@ export default function App() {
   };
 
   const handleDownloadPdf = async () => {
-    if (!cvPreviewPayload || !cvReview) return;
+    if (!pdfRenderRequest || !cvReview) return;
     const activeProfileId = cvReview?.canonical?.profile_id || cvReview?.initialProfileId || "default";
-    if (cvPreviewPayload.__source_profile_id && cvPreviewPayload.__source_profile_id !== activeProfileId) {
+    if (previewSourceId && previewSourceId !== activeProfileId) {
       return;
     }
-    const { __source_profile_id, ...templatePayload } = cvPreviewPayload;
-    const themedPayload = applyTemplateThemeToPayload(templatePayload, cvReview.templateId || "awesomecv");
     setIsPdfDownloading(true);
+    setPdfError(null);
     try {
-      const { blob, filename } = await renderCvFromTemplate({
-        payload: themedPayload,
-        template_id: cvReview.templateId || "awesomecv",
-        doc_type: cvReview.docType || "resume"
-      });
+      const { blob, filename } = await renderCvFromTemplate(pdfRenderRequest);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -561,8 +569,11 @@ export default function App() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-    } catch (_err) {
-      // intentional no-op; errors visible in CvReview
+    } catch (err) {
+      setPdfError({
+        profileId: activeProfileId,
+        message: err instanceof Error ? err.message : "Could not download the PDF. Please retry."
+      });
     } finally {
       setIsPdfDownloading(false);
     }
@@ -707,6 +718,8 @@ export default function App() {
   });
 
   const {
+    autosaveProfile,
+    saveState,
     clearPreviewTracking,
     handleCreateStepLeave,
     preparePreviewForReview,
@@ -1027,6 +1040,10 @@ export default function App() {
     handleUpdatePdfPreview,
     handleDownloadPdf,
     pendingPreviewSaveCount,
+    previewIsStale,
+    saveState,
+    onSave: autosaveProfile,
+    pdfError: pdfError && pdfError.profileId === cvReview?.canonical?.profile_id ? pdfError.message : "",
     handleReviewResizeStart,
     selectedModel,
     lmTimeout,
@@ -1077,6 +1094,10 @@ export default function App() {
     onUpdatePdfPreview: handleUpdatePdfPreview,
     onDownloadPdf: handleDownloadPdf,
     unsyncedSaveCount: pendingPreviewSaveCount,
+    previewIsStale,
+    saveState,
+    onSave: autosaveProfile,
+    pdfError: pdfError && pdfError.profileId === cvReview?.canonical?.profile_id ? pdfError.message : "",
     onCreateReviewResizeStart: handleCreateReviewResizeStart,
     selectedModel,
     lmTimeout,
@@ -1179,7 +1200,8 @@ export default function App() {
   return (
     <Box className={`app-shell ${isSidebarOpen ? "is-sidebar-open" : ""}`}>
       <Grid
-        templateColumns={isFindView ? `72px ${sidebarWidth}px 1fr` : "72px 1fr"}
+        className={`app-grid${isFindView ? " is-find" : ""}`}
+        style={{ "--sidebar-width": `${sidebarWidth}px` }}
         minHeight="100vh"
       >
         <GridItem className="app-rail">
@@ -1189,7 +1211,7 @@ export default function App() {
               className="rail-button rail-logout"
               onClick={handleAuthLogout}
             >
-              <span className="rail-icon">🔐</span>
+              <span className="rail-icon"><LogOut size={19} aria-hidden="true" /></span>
               <span>Logout</span>
             </button>
           )}
@@ -1199,7 +1221,7 @@ export default function App() {
               className={`rail-button ${isFindView ? "is-active" : ""}`}
               onClick={() => handleSetView("find")}
             >
-              <span className="rail-icon">🔎</span>
+              <span className="rail-icon"><Search size={19} aria-hidden="true" /></span>
               <span>Find a job</span>
             </button>
           )}
@@ -1211,7 +1233,7 @@ export default function App() {
               setCreateMode("newbie");
             }}
           >
-            <span className="rail-icon">📝</span>
+            <span className="rail-icon"><FileText size={19} aria-hidden="true" /></span>
             <span>Create CV</span>
           </button>
           <button
@@ -1222,7 +1244,7 @@ export default function App() {
               setCreateMode("advanced");
             }}
           >
-            <span className="rail-icon">🗂️</span>
+            <span className="rail-icon"><FolderOpen size={19} aria-hidden="true" /></span>
             <span>Manage profiles</span>
           </button>
           {isFindView && (
@@ -1231,7 +1253,7 @@ export default function App() {
               className="rail-button rail-toggle"
               onClick={() => setIsSidebarOpen(true)}
             >
-              <span className="rail-icon">⚙️</span>
+              <span className="rail-icon"><SlidersHorizontal size={19} aria-hidden="true" /></span>
               <span>Filters</span>
             </button>
           )}

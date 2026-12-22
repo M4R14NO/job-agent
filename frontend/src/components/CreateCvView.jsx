@@ -1,6 +1,7 @@
 import CvDraftWizard from "./cvNewbie/CvDraftWizard";
 import CvEntry from "./CvEntry";
 import CvReview from "./CvReview";
+import CvReviewWorkspace from "./CvReviewWorkspace";
 import { PdfPreviewCard } from "./JobModal";
 
 export default function CreateCvView({ viewModel }) {
@@ -31,6 +32,10 @@ export default function CreateCvView({ viewModel }) {
     onUpdatePdfPreview,
     onDownloadPdf,
     unsyncedSaveCount,
+    previewIsStale,
+    saveState,
+    onSave,
+    pdfError,
     onCreateReviewResizeStart,
     selectedModel,
     lmTimeout,
@@ -86,13 +91,26 @@ export default function CreateCvView({ viewModel }) {
             lmTimeout={lmTimeout}
             onBeforeStepLeave={onBeforeStepLeave}
             reviewContent={(
-              <div
-                ref={createReviewLayoutRef}
-                className="create-review-layout is-resizable"
-                style={createReviewLayoutStyle}
-              >
-                <div ref={createReviewSectionRef} className="create-review-pane create-review-pane-preview">
+              <CvReviewWorkspace
+                profileId={cvReview ? cvReview.canonical?.profile_id || cvReview.initialProfileId || "Untitled CV" : ""}
+                jobTitle={applicationContext.job_title}
+                saveState={saveState}
+                onSave={onSave}
+                pdfUrl={pdfPreviewUrl}
+                isGenerating={isPdfGenerating}
+                isDownloading={isPdfDownloading}
+                onUpdatePreview={onUpdatePdfPreview}
+                onDownload={onDownloadPdf}
+                pendingPreviewSaveCount={unsyncedSaveCount}
+                previewIsStale={previewIsStale}
+                pdfError={pdfError}
+                layoutRef={createReviewLayoutRef}
+                layoutStyle={createReviewLayoutStyle}
+                previewRef={createReviewSectionRef}
+                onResizeStart={onCreateReviewResizeStart}
+                preview={(
                   <PdfPreviewCard
+                    workspaceMode
                     pdfUrl={pdfPreviewUrl}
                     isGenerating={isPdfGenerating}
                     isDownloading={isPdfDownloading}
@@ -115,18 +133,11 @@ export default function CreateCvView({ viewModel }) {
                     disabled={!cvReview}
                     disabledReason="Generate a draft to enable preview."
                   />
-                </div>
-                <div
-                  className="panel-review-divider"
-                  role="separator"
-                  aria-orientation="vertical"
-                  aria-label="Resize preview and editor panels"
-                  title="Drag to resize preview and editor"
-                  onMouseDown={onCreateReviewResizeStart}
-                />
-                <div className="create-review-pane create-review-pane-editor">
+                )}
+              >
                   {cvReview ? (
                     <CvReview
+                      workspaceMode
                       canonical={cvReview.canonical}
                       job={cvReview.job}
                       templateId={cvReview.templateId}
@@ -144,13 +155,8 @@ export default function CreateCvView({ viewModel }) {
                       onClearProfileImage={onClearProfileImage}
                       isUploadingProfileImage={isUploadingProfileImage}
                     />
-                  ) : (
-                    <div className="panel-card panel-empty panel-disabled">
-                      <p className="helper">Generate a draft to unlock CV preview and editing.</p>
-                    </div>
-                  )}
-                </div>
-              </div>
+                  ) : null}
+              </CvReviewWorkspace>
             )}
           />
         ) : (

@@ -68,7 +68,7 @@ export default function CvDraftWizard({
   const reviewActionLabel = branchReviewMode
     ? "Adapt CV to new job"
     : (Boolean(cvReview) && hasResumeTextChanges
-      ? "Let AI update your CV with the latest changes"
+      ? "Update CV with AI"
       : "Let AI write CV");
   const reviewActionDisabled = branchReviewMode
     ? (!canGenerateDraft || !selectedModel)
@@ -190,7 +190,6 @@ export default function CvDraftWizard({
       reviewActionDisabled={reviewActionDisabled}
       draftError={draftError}
       hasDraft={Boolean(cvReview)}
-      hasResumeTextChanges={hasResumeTextChanges}
       branchReviewMode={branchReviewMode}
       reviewContent={reviewContent}
       showResumeExample={showResumeExample}

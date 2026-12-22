@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Progress, Spinner } from "@chakra-ui/react";
 import {
   Check,
@@ -803,8 +803,11 @@ export default function CvReview({
   onEditProfile,
   onUploadProfileImage,
   onClearProfileImage,
-  isUploadingProfileImage = false
+  isUploadingProfileImage = false,
+  workspaceMode = false
 }) {
+  const fieldId = useId();
+  const [focusedSection, setFocusedSection] = useState("basics");
   const isHipsterTemplate = templateId === "hipstercv";
   const resolvedInitialProfileId = canonical?.profile_id || initialProfileId || "default";
   const [profileId, setProfileId] = useState(resolvedInitialProfileId);
@@ -875,6 +878,10 @@ export default function CvReview({
   const jobUrl = job?.job_url || "";
   const hasJobContext = Boolean(jobTitle || jobCompany || jobDescription);
 
+  useEffect(() => {
+    setFocusedSection("basics");
+  }, [resolvedInitialProfileId, templateId]);
+
   const hashString = (value) => {
     let hash = 5381;
     for (let i = 0; i < value.length; i += 1) {
@@ -905,6 +912,8 @@ export default function CvReview({
     );
 
   const buildPreviewHash = () => buildPreviewHashFrom(formData, currentSectionOrder, hipsterSectionOrders);
+  const latestPreviewHashRef = useRef("");
+  latestPreviewHashRef.current = buildPreviewHash();
 
   const draftProfileId = profileId.trim() || loadedProfileId || canonical?.profile_id || "default";
   const draftPayload = {
@@ -1600,6 +1609,10 @@ export default function CvReview({
         main_section_order: isHipsterTemplate ? hipsterSectionOrders.main : undefined,
         mapping_mode: "deterministic"
       });
+      if (nextHash !== latestPreviewHashRef.current) {
+        forceImmediatePreviewRef.current = true;
+        return;
+      }
       const nextSectionLabels = result.payload?.section_labels
         ? { ...SECTION_LABELS, ...result.payload.section_labels }
         : { ...SECTION_LABELS, ...sectionLabelOverridesRef.current };
@@ -2323,14 +2336,7 @@ export default function CvReview({
   };
 
   const togglePreviewEditor = (key) => {
-    setOpenPreviewEditors((prev) => {
-      const isClosing = Boolean(prev[key]);
-      if (isClosing && previewPayload) {
-        // Push a fresh snapshot so parent consumers (PDF update) always see latest edits.
-        onPreviewPayloadChange?.({ ...previewPayload });
-      }
-      return { ...prev, [key]: !prev[key] };
-    });
+    setOpenPreviewEditors((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const renderSectionActions = (key, extraActions = null) => {
@@ -2482,9 +2488,10 @@ export default function CvReview({
     const displayValue = isHidden ? "" : rawValue;
     return (
       <div key={previewKey} className={`personal-field-row${isHidden ? " field-hidden" : ""}`}>
-        <label className="label">{label}</label>
+        <label className="label" htmlFor={`${fieldId}-${previewKey}`}>{label}</label>
         <div className="personal-field-input-row">
           <input
+            id={`${fieldId}-${previewKey}`}
             type={type}
             placeholder={isHidden ? "(hidden from CV)" : placeholder}
             value={displayValue}
@@ -3182,6 +3189,7 @@ export default function CvReview({
   };
 
   const renderPreviewCard = (key, zone = "single") => {
+    const isFocused = workspaceMode && focusedSection === key;
     const isEnabled = enabledSections.has(key);
     const isCardDragged = isEnabled && draggedSection === key && draggedSectionZone === zone;
     const isCardTarget =
@@ -3226,7 +3234,7 @@ export default function CvReview({
       >
         <div className="preview-card-header">
           <div className="preview-card-title">
-            <button
+            {!isFocused ? <button
               type="button"
               className="drag-handle"
               draggable={isEnabled}
@@ -3245,7 +3253,7 @@ export default function CvReview({
             >
               <span aria-hidden="true">⋮⋮</span>
               <span aria-hidden="true">⋮⋮</span>
-            </button>
+            </button> : null}
             {editingLabelKey === key ? (
               <input
                 className="section-label-input"
@@ -3275,18 +3283,18 @@ export default function CvReview({
             >
               {isEnabled ? <><EyeOff size={13} /> Hide</> : <><Eye size={13} /> Show</>}
             </button>
-            <button
+            {!isFocused ? <button
               type="button"
               className={`secondary btn-sm preview-edit-button${openPreviewEditors[key] ? " is-open" : ""}`}
               onClick={() => togglePreviewEditor(key)}
               disabled={!isEnabled}
             >
               {openPreviewEditors[key] ? <><X size={13} /> Close</> : <><Pencil size={13} /> Edit</>}
-            </button>
+            </button> : null}
           </div>
         </div>
-        {isEnabled ? (renderPreviewSection(key) || <p className="helper">No entries.</p>) : <p className="helper">This section is hidden from the generated CV.</p>}
-        {openPreviewEditors[key] && isEnabled && (
+        {!isEnabled ? <p className="helper">This section is hidden from the generated CV.</p> : !isFocused ? (renderPreviewSection(key) || <p className="helper">No entries.</p>) : null}
+        {(isFocused || openPreviewEditors[key]) && isEnabled && (
           <div className="preview-editor">
             {renderPreviewEditorSection(key)}
           </div>
@@ -3347,7 +3355,7 @@ export default function CvReview({
       <div className="panel-header">
         <div>
           <p className="eyebrow">CV editor</p>
-          <h2>Edit &amp; preview</h2>
+          <h2>{workspaceMode ? "Content" : "Edit & preview"}</h2>
         </div>
       </div>
 
@@ -3406,11 +3414,25 @@ export default function CvReview({
       <div className="cv-step-panel">
         <fieldset className="cv-readonly-scope" disabled={readOnly}>
         <div className="cv-step-content">
-          {!hasJobContext && (
+          {!workspaceMode && !hasJobContext && (
             <p className="helper">No job details are loaded. Preview still renders from your CV form data.</p>
           )}
 
-          <div className="sub-card">
+          {workspaceMode ? (
+            <div className="workspace-section-picker">
+              <label htmlFor={`${fieldId}-section`}>Edit a section</label>
+              <select id={`${fieldId}-section`} value={focusedSection} onChange={(event) => setFocusedSection(event.target.value)}>
+                <option value="basics">Personal information</option>
+                {isHipsterTemplate ? <option value="contact">Contact heading</option> : null}
+                {[...currentSectionOrder, ...hiddenSectionKeys].map((key) => (
+                  <option key={key} value={key}>{sectionLabels[key] || SECTION_LABELS[key]}{enabledSections.has(key) ? "" : " (hidden)"}</option>
+                ))}
+                <option value="all">All sections &amp; order</option>
+              </select>
+            </div>
+          ) : null}
+
+          <div className="sub-card cv-rewrite-card">
             <div className="sub-card-header">
               <button
                 type="button"
@@ -3448,14 +3470,20 @@ export default function CvReview({
                     <Sparkles size={14} />
                     {isRewriting ? "Rewriting..." : "Rewrite with AI"}
                   </button>
-                  <span className="helper">This updates all sections and refreshes the preview.</span>
+                  <span className="helper">{workspaceMode ? "Rewrites all sections. Use Update preview afterwards to refresh your PDF." : "This updates all sections and refreshes the preview."}</span>
                 </div>
               </>
             )}
           </div>
 
-          {renderBasics()}
-          {previewPayload ? (
+          {!workspaceMode || focusedSection === "basics" || focusedSection === "all" ? renderBasics() : null}
+          {workspaceMode && focusedSection !== "all" ? (
+            focusedSection === "basics" ? null : previewPayload ? (
+              focusedSection === "contact"
+                ? renderHipsterContactLabelCard()
+                : renderPreviewCard(focusedSection, isHipsterTemplate ? getHipsterZoneForSection(focusedSection) : "single")
+            ) : <p className="helper" role="status">Preparing editable sections...</p>
+          ) : previewPayload ? (
             <>
               <div className="preview-grid">
                 {isHipsterTemplate ? (
@@ -3512,7 +3540,7 @@ export default function CvReview({
                 onClick={() => setSaveProfileOpen((prev) => !prev)}
                 aria-expanded={saveProfileOpen}
               >
-                <strong className="sub-card-title"><Save size={15} /> Save profile (optional)</strong>
+                <strong className="sub-card-title"><Save size={15} /> {workspaceMode ? "CV copies & advanced settings" : "Save profile (optional)"}</strong>
                 <span className="sub-card-toggle-indicator">
                   {saveProfileOpen ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                   <span>{saveProfileOpen ? "Collapse" : "Expand"}</span>

@@ -1,12 +1,6 @@
 export default function ReviewStep({
-  cvTemplateId,
-  cvOutputLanguage,
-  resumeText,
-  hasDraft,
-  hasResumeTextChanges,
   isGeneratingDraft,
   draftError,
-  branchReviewMode,
   reviewContent
 }) {
   return (

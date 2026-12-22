@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, WandSparkles } from "lucide-react";
 import TemplateStep from "./TemplateStep";
 import LanguageStep from "./LanguageStep";
@@ -27,24 +28,32 @@ export default function CvNewbieFlow({
   reviewActionDisabled,
   draftError,
   hasDraft,
-  hasResumeTextChanges,
   branchReviewMode,
   reviewContent,
   showResumeExample,
   onToggleResumeExample
 }) {
+  const stepperRef = useRef(null);
   const stepIndex = Math.max(0, stepOrder.indexOf(step));
   const canGoNext = canAdvanceFromStep(step);
   const resolvedReviewLabel = reviewActionLabel || "Generate draft";
   const resolvedReviewDisabled = Boolean(reviewActionDisabled);
 
+  useEffect(() => {
+    const stepper = stepperRef.current;
+    const activeStep = stepper?.querySelector('[aria-selected="true"]');
+    if (!activeStep) return undefined;
+    const observer = new ResizeObserver(() => {
+      activeStep.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    observer.observe(stepper);
+    return () => observer.disconnect();
+  }, [step]);
+
   const headerNote = (() => {
     if (step === "review") {
       if (branchReviewMode) {
         return "Edit directly below, or click \"Adapt CV to new job\" for a fresh AI adaptation.";
-      }
-      if (hasDraft && hasResumeTextChanges && !isGeneratingDraft) {
-        return "After generating, click \"Update preview\" to refresh the PDF.";
       }
       return null;
     }
@@ -97,27 +106,14 @@ export default function CvNewbieFlow({
         );
       case "review":
       default:
-        return (
-          <ReviewStep
-            cvTemplateId={cvTemplateId}
-            cvOutputLanguage={cvOutputLanguage}
-            resumeText={resumeText}
-            hasDraft={hasDraft}
-            hasResumeTextChanges={hasResumeTextChanges}
-            isGeneratingDraft={isGeneratingDraft}
-            draftError={draftError}
-            onGenerateDraft={onGenerateDraft}
-            branchReviewMode={Boolean(branchReviewMode)}
-            reviewContent={reviewContent}
-          />
-        );
+        return null;
     }
   };
 
   return (
-    <div className="cv-newbie-flow">
+    <div className={`cv-newbie-flow${step === "review" ? " is-review" : ""}`}>
       <div className="cv-stepper-shell">
-        <div className="cv-stepper is-compact" role="tablist" aria-label="CV creation steps">
+        <div ref={stepperRef} className="cv-stepper is-compact" role="tablist" aria-label="CV creation steps">
           {stepOrder.map((stepId, index) => {
             const isActive = stepId === step;
             const isComplete = index < stepIndex;
@@ -170,7 +166,7 @@ export default function CvNewbieFlow({
             {step === "review" ? (
               <button
                 type="button"
-                className="primary cv-step-next"
+                className={`${hasDraft ? "secondary" : "primary"} cv-step-next`}
                 onClick={onGenerateDraft}
                 disabled={resolvedReviewDisabled}
               >
@@ -194,6 +190,13 @@ export default function CvNewbieFlow({
           </div>
         </div>
         {renderStepContent()}
+        <div hidden={step !== "review"}>
+          <ReviewStep
+            isGeneratingDraft={isGeneratingDraft}
+            draftError={draftError}
+            reviewContent={reviewContent}
+          />
+        </div>
       </div>
     </div>
   );
