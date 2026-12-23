@@ -123,6 +123,8 @@
 .cv-library-row-menu {
   align-self: start;
   padding-top: 8px;
+  grid-column: 3;
+  grid-row: 1;
 }
 
 .cv-library-row-menu summary {
@@ -141,7 +143,7 @@
 
 .cv-library-row-menu[open] {
   grid-column: 2 / -1;
-  grid-row: 2;
+  grid-row: 3;
   padding: 0;
 }
 
@@ -216,6 +218,63 @@
 .cv-library-name strong {
   color: var(--chakra-colors-workspace-ink);
   font-size: 15px;
+}
+
+.cv-library-lineage {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  min-width: 0;
+  margin-bottom: 8px;
+  color: var(--chakra-colors-workspace-muted);
+  font-size: 13px;
+}
+
+.cv-library-lineage summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--chakra-radii-md);
+}
+
+.cv-library-lineage summary::-webkit-details-marker {
+  display: none;
+}
+
+.cv-library-lineage:not([open]) summary svg {
+  transform: rotate(-90deg);
+}
+
+.cv-library-lineage summary:is(:hover, :focus-visible) {
+  background: var(--chakra-colors-workspace-subtle);
+}
+
+.cv-library-lineage > div {
+  display: grid;
+  min-width: 0;
+  border-left: 1px solid var(--chakra-colors-workspace-border);
+  margin-left: 8px;
+}
+
+.cv-library li .cv-library-lineage button {
+  min-width: 44px;
+  min-height: 44px;
+  width: 100%;
+  white-space: normal;
+  padding: 8px;
+}
+
+.cv-library-lineage button span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cv-library-lineage svg {
+  flex-shrink: 0;
 }
 
 .cv-design-thumbnail {
