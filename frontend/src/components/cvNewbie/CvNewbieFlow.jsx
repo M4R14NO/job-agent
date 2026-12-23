@@ -1,5 +1,5 @@
 import { Button } from "@chakra-ui/react";
-import { ArrowLeft, ArrowRight, ChevronDown, Eye, EyeOff, WandSparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, WandSparkles } from "lucide-react";
 import TemplateStep from "./TemplateStep";
 import LanguageStep from "./LanguageStep";
 import ResumeStep from "./ResumeStep";
@@ -99,34 +99,19 @@ export default function CvNewbieFlow({
   };
 
   const wizardHeader = {
+    needsCvText: !branchReviewMode && !resumeText?.trim(),
     navigation: (
       <div className="cv-review-navigation">
         <Button variant="ghost" onClick={onBack} disabled={stepIndex === 0}>
-          <ArrowLeft size={14} aria-hidden="true" /> Back
+          <ArrowLeft size={16} aria-hidden="true" /> Back
         </Button>
-        <details className="cv-document-menu cv-review-step-menu">
-          <summary aria-label="Jump to CV step">
-            Step {stepIndex + 1} of {stepOrder.length}<ChevronDown size={16} aria-hidden="true" />
-          </summary>
-          <div className="cv-document-popover">
-            {stepOrder.map((stepId, index) => (
-              <button key={stepId} type="button" aria-current={stepId === step ? "step" : undefined}
-                onClick={(event) => {
-                  event.currentTarget.closest("details").open = false;
-                  onStepChange(stepId);
-                }}>
-                {index + 1} {stepLabelMap[stepId]}
-              </button>
-            ))}
-          </div>
-        </details>
       </div>
     ),
     action: (
       <Button variant={hasDraft ? "outline" : "solid"} colorPalette="blue" className={`${hasDraft ? "secondary" : "primary"} cv-step-next`}
         onClick={onGenerateDraft} disabled={resolvedReviewDisabled} aria-busy={isGeneratingDraft}>
         {isGeneratingDraft ? <span className="cv-step-spinner" aria-hidden="true" />
-          : <WandSparkles size={14} aria-hidden="true" />}
+          : <WandSparkles size={16} aria-hidden="true" />}
         {isGeneratingDraft ? "Generating..." : resolvedReviewLabel}
       </Button>
     ),
@@ -150,6 +135,18 @@ export default function CvNewbieFlow({
   return (
     <div className={`cv-newbie-flow${step === "review" ? " is-review" : ""}`}>
       <div className="cv-step-card">
+        <nav aria-label="CV creation steps" className="cv-step-strip">
+          <h2 aria-live="polite">{`${stepIndex + 1}/${stepOrder.length} · ${stepLabelMap[step]}`}</h2>
+          <div>
+            {stepOrder.map((stepId, index) => (
+              <button key={stepId} type="button" aria-label={`${index + 1} · ${stepLabelMap[stepId]}`}
+                aria-current={stepId === step ? "step" : undefined}
+                onClick={() => onStepChange(stepId)}>
+                {index + 1}<span>{stepLabelMap[stepId]}</span>
+              </button>
+            ))}
+          </div>
+        </nav>
         {step !== "review" && <div className={`cv-step-card-header${headerNote ? " has-note" : ""}`}>
           {wizardHeader.navigation}
           {headerNote ? (
@@ -163,7 +160,7 @@ export default function CvNewbieFlow({
                 type="button"
                 onClick={onToggleResumeExample}
               >
-                {showResumeExample ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                {showResumeExample ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
                 {showResumeExample ? "Hide example" : "Show example"}
               </Button>
             ) : null}
@@ -174,7 +171,7 @@ export default function CvNewbieFlow({
                 disabled={!canGoNext}
               >
                 Next
-                <ArrowRight size={14} aria-hidden="true" />
+                <ArrowRight size={16} aria-hidden="true" />
             </Button>
           </div>
         </div>}

@@ -4,11 +4,11 @@ import CvNewbieFlow from "./CvNewbieFlow";
 
 const STEP_ORDER = ["template", "language", "resume", "job", "review"];
 const STEP_LABELS = {
-  template: "Choose a CV template",
-  language: "Pick the output language",
-  resume: "Paste your CV text",
+  template: "Template",
+  language: "Output language",
+  resume: "CV text",
   job: "Optional job context",
-  review: "Edit CV"
+  review: "Review"
 };
 
 export function buildParseCvCanonicalPayload({

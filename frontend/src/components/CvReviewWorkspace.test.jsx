@@ -176,7 +176,7 @@ describe("shared review workspace", () => {
     expect(markup).toContain('value="English"');
     expect(markup).toContain('value="MSc"');
   });
-  it("uses the same compact step navigation before generation and when returning to CV text", () => {
+  it("shows the current title and five direct step targets without opening a menu", () => {
     const markup = render(<CvNewbieFlow
       step="resume"
       stepOrder={["template", "language", "resume", "job", "review"]}
@@ -185,12 +185,14 @@ describe("shared review workspace", () => {
       resumeText="Alex Rivers"
       reviewContent={() => null}
     />);
-    expect(markup).toContain('aria-label="Jump to CV step"');
-    expect(markup).toContain("Step 3 of 5");
-    expect(markup).not.toContain('aria-label="CV creation steps"');
+    expect(markup).toContain("3/5 · CV text");
+    const steps = markup.match(/<nav aria-label="CV creation steps".*?<\/nav>/s)?.[0];
+    expect(steps.match(/<button/g)).toHaveLength(5);
+    expect(steps.match(/aria-current="step"/g)).toHaveLength(1);
+    expect(steps).toMatch(/<button[^>]*aria-label="3 · CV text"[^>]*aria-current="step"/);
     expect(markup).toContain("Next");
   });
-  it("places review navigation in the document header instead of five step cards", () => {
+  it("keeps the step strip above the review document toolbar", () => {
     const markup = render(<CvNewbieFlow
       step="review"
       stepOrder={["template", "language", "resume", "job", "review"]}
@@ -199,13 +201,22 @@ describe("shared review workspace", () => {
       hasDraft
       reviewContent={({ wizardHeader }) => <CvReviewWorkspace profileId="example-cv" wizardHeader={wizardHeader} />}
     />);
-    expect(markup).not.toContain('aria-label="CV creation steps"');
+    expect(markup).toContain("5/5 · Edit CV");
+    expect(markup).toContain('aria-label="CV creation steps"');
+    expect(markup).toContain("Job context");
     const header = markup.slice(markup.indexOf("<header"), markup.indexOf("</header>"));
     expect(header).toContain("Back");
-    expect(header).toContain("Step 5 of 5");
-    expect(header).toContain('aria-label="Jump to CV step"');
-    expect(header).toContain('aria-current="step"');
-    expect(header).toContain("Job context");
+  });
+
+  it("points an empty review back to CV text only when the input is missing", () => {
+    const review = (resumeText) => render(<CvNewbieFlow
+      step="review" stepOrder={["template", "language", "resume", "job", "review"]}
+      stepLabelMap={{ review: "Review" }} resumeText={resumeText}
+      canAdvanceFromStep={() => true}
+      reviewContent={({ wizardHeader }) => <CvReviewWorkspace wizardHeader={wizardHeader} />}
+    />);
+    expect(review("  ")).toContain("Add CV text in step 3");
+    expect(review("Example")).not.toContain("Add CV text in step 3");
   });
 
   it("shows generation status only while busy and exposes failures beside the retry action", () => {
@@ -239,7 +250,7 @@ describe("shared review workspace", () => {
     expect(markup).toContain('aria-label="CV actions"');
     expect(markup).toContain('aria-label="Output language"');
     expect(markup).toContain("another-cv");
-    expect(markup).toContain("New CV");
+    expect(markup).toContain("Create CV");
     expect(markup).not.toContain("Rename CV");
     expect(markup).not.toContain("Your CV");
   });
@@ -257,7 +268,7 @@ describe("shared review workspace", () => {
     const markup = manage();
     expect(markup).toContain('aria-label="Search CVs"');
     expect(markup).toContain('aria-label="Open CV saved-cv"');
-    expect(markup).toContain("New CV");
+    expect(markup).toContain("Create CV");
     expect(markup).not.toContain('aria-label="CV workspace"');
     expect(markup).not.toContain("Rendered CV");
   });
@@ -458,8 +469,8 @@ describe("shared review workspace", () => {
     expect(markup).toContain('aria-label="CV workspace"');
     expect(markup).toContain("Adapt CV to new job");
     expect(markup).toContain("Download PDF");
-    expect(markup).toContain('aria-label="Jump to CV step"');
-    expect(markup).not.toContain('aria-label="CV creation steps"');
+    expect(markup).toContain("5/5 · Review");
+    expect(markup).toContain('aria-label="CV creation steps"');
     expect(markup).toMatch(/class="[^"]*secondary cv-step-next[^"]*"/);
     expect(markup).not.toContain("Generating...");
   });

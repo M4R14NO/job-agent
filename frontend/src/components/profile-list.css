@@ -42,6 +42,17 @@
 
 .cv-library-views {
   margin-bottom: 16px;
+  border-bottom: 1px solid var(--chakra-colors-workspace-border);
+}
+
+.cv-library-views button {
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+}
+
+.cv-library-views [aria-pressed="true"] {
+  color: var(--chakra-colors-workspace-accent);
+  border-bottom-color: currentColor;
 }
 
 .cv-library-views button, .cv-applications :is(input, select, button) {

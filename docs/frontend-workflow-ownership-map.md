@@ -98,11 +98,13 @@ Required invariants:
   - Below 961 px, Edit CV/PDF preview switches replace the split; the bounded
     editor and PDF scrollers stay mounted across view changes and rotation.
   - The shared wizard also keeps review mounted while other steps are visible, preventing stale remounts during step-leave autosaves.
-  - All five wizard steps use the same compact Back/step disclosure navigation.
-    Steps 1-4 keep their Next/example actions; there is no separate five-card stepper.
+  - All five wizard steps share one visible navigation strip. The heading shows
+    position and title. Narrow containers show numbered buttons with accessible
+    names; the current step stays underlined. Steps 1-4 keep Next/example actions.
+    The rail, library and document menus use Create CV for the same entry action.
     Step 5 supplies `wizardHeader` navigation,
     AI action and status through the existing review render boundary to the
-    document header. Back and the native disclosure jump menu call the wizard's
+    document header. Back and direct step buttons call the wizard's
     existing transitions (including step-leave autosave); the review editor stays
     mounted. Library/results navigation remains in the document action menu.
   - Generation shows a slim indeterminate status strip below the document toolbar,
