@@ -28,7 +28,7 @@ import CvSectionControls, { SectionMenu } from "./CvSectionControls";
 import CvSectionSuggestion from "./CvSectionSuggestion";
 import CvEntryList from "./CvEntryList";
 import CvPassageContext from "./CvPassageContext";
-import { cvPassages, replaceCvPassage } from "../workflow/cvPassages";
+import { cvPlacements, replaceCvPassage } from "../workflow/cvPassages";
 import { ENTRY_SECTIONS, emptyEntry, replaceCvEntries, restorePreviewEntries } from "../workflow/cvEntrySections";
 
 const DEFAULT_SECTION_ORDER = [
@@ -896,12 +896,16 @@ export default function CvReview({
     if (!passageEditor) return;
     const api = {
       accept: (passage, text, snapshot) => {
-        if (readOnly || JSON.stringify(formData) !== JSON.stringify(snapshot)
-          || !cvPassages(formData).some((item) => item.sourcePath === passage.sourcePath && item.text === passage.text)) return false;
+        if (readOnly || JSON.stringify(formData) !== JSON.stringify(snapshot)) return false;
+        const target = cvPlacements(formData).find((item) => item.sourcePath === passage.sourcePath && item.text === passage.text);
+        if (!target) return false;
+        const [section, index, field] = target.path;
+        const value = target.kind === "bullet" ? { id: makeId("exp_bullet"), text, source_id: null } : text;
+        const next = replaceCvPassage(formData, target.path, target.kind ? [...formData[section][index][field], value] : value);
         scheduleNextPreview({ immediate: false });
         setPreviewPayload(null);
-        setFormData(replaceCvPassage(formData, passage.path, text));
-        return true;
+        setFormData(next);
+        return next;
       }
     };
     passageEditor.current = api;

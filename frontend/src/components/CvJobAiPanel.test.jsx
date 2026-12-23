@@ -128,21 +128,22 @@ it.each([
   api.suggestCvSection.mockResolvedValue({ suggestion: "Built APIs with Python.", reason: "Highlights Python." });
   await mount({ cvData, onPassageAccept });
   await click("Check requirements");
-  await click("Review wording");
+  await click("Improve wording");
+  await click("Find best placement");
   expect(host.querySelector('[aria-label="Target passage"]').textContent).toContain("Built Python APIs.");
   expect(api.suggestCvSection).not.toHaveBeenCalled();
-  await click("Suggest wording");
+  await click("Generate suggestion");
   expect(api.suggestCvSection).toHaveBeenCalledWith(expect.objectContaining({
     text, requirement: "Python", job_quote: "Use Python for APIs.",
   }));
-  await click("Accept");
+  await click("Replace text");
   expect(onPassageAccept).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ path: ["summary"], text }),
     "Built APIs with Python.", cvData
   );
 });
 
-it("updates only a verified bullet through the shared editor and invalidates Job fit", async () => {
+it("rewrites only verified text, then appends a bullet without rechecking or overwriting siblings", async () => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   api.previewCvMapping.mockReturnValue(new Promise(() => {}));
   const canonical = { profile_id: "test-cv", data: {
@@ -156,7 +157,7 @@ it("updates only a verified bullet through the shared editor and invalidates Job
     return { requirements: [{
       requirement: "Python", status: "weak", job_quote: "Use Python for APIs.",
       cv_quote: "Built Python APIs.", job_start: 0, job_end: 20, cv_start: start, cv_end: start + 18,
-    }] };
+    }, { requirement: "Kubernetes", status: "not_mentioned", job_quote: "Use Python for APIs.", job_start: 0 }] };
   });
   api.suggestCvSection.mockResolvedValue({ suggestion: "Built APIs with Python.", reason: "Reorders existing evidence." });
   function Harness() {
@@ -174,16 +175,59 @@ it("updates only a verified bullet through the shared editor and invalidates Job
   await act(async () => root.render(<ChakraProvider value={system}><Harness /></ChakraProvider>));
   before = latest;
   await click("Check requirements");
-  await click("Review wording");
-  const scope = host.querySelector('[aria-label="Target passage"]');
-  await act(async () => [...scope.querySelectorAll("button")].find((item) => item.textContent === "Suggest wording").click());
-  await click("Accept");
+  await click("Improve wording");
+  await click("Find best placement");
+  await click("Generate suggestion");
+  await click("Replace text");
   expect(latest).toEqual({
     ...before, experience: [{ ...before.experience[0], bullets: [
       { ...before.experience[0].bullets[0], text: "Built APIs with Python." }, before.experience[0].bullets[1],
     ] }],
   });
-  expect(host.textContent).toContain("Result out of date");
+  const afterRewrite = latest;
+  await click("Next requirement");
+  await enterNotes("Deployed Kubernetes.");
+  await click("Find best placement");
+  api.suggestCvSection.mockResolvedValue({ suggestion: "Deployed Kubernetes.", reason: "Uses notes." });
+  await click("Generate suggestion");
+  expect(latest).toEqual(afterRewrite);
+  await click("Add to CV");
+  expect(latest.experience[0].bullets).toEqual([...afterRewrite.experience[0].bullets,
+    { id: expect.any(String), source_id: null, text: "Deployed Kubernetes." }]);
+  expect(host.textContent).toContain("2 of 2 edited");
+  expect(api.checkCvRequirements).toHaveBeenCalledTimes(1);
+  await click("Recheck requirements");
+  expect(api.checkCvRequirements.mock.lastCall[0].cv_text).toContain("Deployed Kubernetes.");
+  expect(host.textContent).toContain("0 of 2 edited");
+});
+const enterNotes = async (value) => act(async () => {
+  const input = host.querySelector('[aria-label="Add your experience"]');
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+
+it("waits for the accepted draft before rechecking and sends the newly appended skill", async () => {
+  const cvData = { skills: [{ category: "Languages", items: ["Python"] }] };
+  const next = { skills: [{ category: "Languages", items: ["Python", "Go"] }] };
+  const onPassageAccept = vi.fn(() => next);
+  api.checkCvRequirements.mockResolvedValue({ requirements: [{
+    requirement: "Go", status: "not_mentioned", job_quote: "Go", job_start: 0
+  }] });
+  api.suggestCvSection.mockResolvedValue({ suggestion: "Go", reason: "Uses notes." });
+  await mount({ cvData, onPassageAccept });
+  await click("Check requirements");
+  await click("Add experience");
+  await enterNotes("Go");
+  await click("Find best placement");
+  await act(async () => host.querySelector(".cv-guide-options button").click());
+  await click("Generate suggestion");
+  await click("Add to CV");
+  await click("Recheck requirements");
+  expect(api.checkCvRequirements).toHaveBeenCalledTimes(1);
+  await mount({ cvData: next, onPassageAccept });
+  await click("Recheck requirements");
+  expect(api.checkCvRequirements.mock.lastCall[0].cv_text).toContain("skills[1].items[2]: Go");
+  expect(host.textContent).not.toContain("Result out of date");
 });
   it("asks for own experience and a manual target when no evidence is linked, then rejects back to the requirement", async () => {
     vi.stubGlobal("requestAnimationFrame", (callback) => callback());
@@ -197,23 +241,16 @@ it("updates only a verified bullet through the shared editor and invalidates Job
     await click("Check requirements");
     const details = host.querySelector(".cv-requirement-list details");
     details.open = true;
-    await click("Review wording");
-    expect(host.querySelector('[aria-label="Choose section"]').value).toBe("");
+    await click("Add experience");
     expect(host.querySelector('[aria-label="Add your experience"]')).not.toBeNull();
-    await act(async () => {
-      const select = host.querySelector('[aria-label="Choose section"]');
-      select.value = "summary";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    expect(host.querySelector('[aria-label="Target passage"]').textContent).not.toContain("Suggest wording");
-    await act(async () => {
-      const input = host.querySelector('[aria-label="Add your experience"]');
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(input, "Built APIs with Kubernetes.");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await click("Suggest wording");
+    await click("Find best placement");
+    expect(host.querySelector(".cv-guide-options")).toBeNull();
+    await enterNotes("Built APIs with Kubernetes.");
+    await click("Find best placement");
+    await act(async () => host.querySelector(".cv-guide-options button").click());
+    await click("Generate suggestion");
     expect(api.suggestCvSection).toHaveBeenCalledWith(expect.objectContaining({ experience: "Built APIs with Kubernetes." }));
-    await click("Reject");
+    await click("Discard");
     expect(host.querySelector('[aria-label="Target passage"]')).toBeNull();
     expect(details.open).toBe(true);
     expect(document.activeElement).toBe(details.querySelector("summary"));
@@ -230,14 +267,11 @@ it("updates only a verified bullet through the shared editor and invalidates Job
     const onPassageAccept = vi.fn();
     await mount({ cvData: { summary: "Built Python APIs." }, onPassageAccept });
     await click("Check requirements");
-    await click("Review wording");
-    expect(host.querySelector('[aria-label="Choose section"]').value).toBe("");
-    await act(async () => {
-      const select = host.querySelector('[aria-label="Choose section"]');
-      select.value = "summary";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await click("Suggest wording");
+    await click("Improve wording");
+    await click("Find best placement");
+    expect(host.querySelector('.cv-guide-options [aria-pressed="true"]')).toBeNull();
+    await act(async () => host.querySelector(".cv-guide-options button").click());
+    await click("Generate suggestion");
     await mount({ cvData: { summary: "My newer text." }, onPassageAccept });
     await mount({ cvData: { summary: "Built Python APIs." }, onPassageAccept });
     await act(async () => resolve({ suggestion: "Built APIs with Python.", reason: "Late response." }));
@@ -405,11 +439,12 @@ it("keeps the previous evidence read-only while a replacement check is pending",
   await mount({ cvData: { summary: "Built Python APIs." }, onPassageAccept: vi.fn() });
   await click("Check requirements");
   await click("Check requirements");
-  await click("Review wording");
+  await click("Improve wording");
   expect(host.querySelector('[aria-label="Target passage"]')).toBeNull();
   await act(async () => resolve(result));
-  await click("Review wording");
-  expect(host.querySelector('[aria-label="Choose section"]').value).toBe("summary");
+  await click("Improve wording");
+  await click("Find best placement");
+  expect(host.querySelector('.cv-guide-options [aria-pressed="true"]').textContent).toContain("Summary");
   expect(api.suggestCvSection).not.toHaveBeenCalled();
 });
 

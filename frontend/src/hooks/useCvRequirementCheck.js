@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { checkCvRequirements } from "../api/llm";
 import { cvSource } from "../workflow/cvPassages";
 
+const priority = { not_mentioned: 0, weak: 1, supported: 2 };
+
 export default function useCvRequirementCheck({ cvData, jobDescription = "", model, lmTimeout, onPassageAccept }) {
   const cvText = cvSource(cvData).join("\n");
   const snapshot = JSON.stringify([jobDescription, cvData]);
@@ -14,6 +16,7 @@ export default function useCvRequirementCheck({ cvData, jobDescription = "", mod
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const syncing = Boolean(result && result.version > source.current.version);
   useEffect(() => () => { request.current += 1; }, []);
 
   const missing = [
@@ -22,7 +25,7 @@ export default function useCvRequirementCheck({ cvData, jobDescription = "", mod
     !model && "AI model (check backend configuration)"
   ].filter(Boolean);
   const check = async () => {
-    if (pending.current) return;
+    if (pending.current || syncing) return;
     if (missing.length) {
       setError(`Add ${missing.join(" and ")} before checking requirements.`);
       return;
@@ -37,7 +40,8 @@ export default function useCvRequirementCheck({ cvData, jobDescription = "", mod
         job_description: jobDescription, cv_text: cvText, model, lm_timeout: lmTimeout
       });
       if (attempt === request.current) {
-        setResult({ ...data, snapshot, version, cvText, jobDescription });
+        const requirements = [...data.requirements].sort((a, b) => priority[a.status] - priority[b.status]);
+        setResult({ ...data, requirements, snapshot, version, cvText, jobDescription, edited: [], skipped: [] });
       }
     } catch (failure) {
       if (attempt === request.current) setError(failure.message || "Requirement check failed. Please retry.");
@@ -48,11 +52,15 @@ export default function useCvRequirementCheck({ cvData, jobDescription = "", mod
       }
     }
   };
-  const stale = Boolean(result && result.version !== source.current.version);
+  const stale = Boolean(result && !syncing && (result.version !== source.current.version || result.snapshot !== snapshot));
   const captureSource = () => ({ cvData, version: source.current.version, resultVersion: result?.version });
   const isCurrentSource = (captured) => Boolean(result) && !stale && captured.version === source.current.version
     && captured.resultVersion === result?.version;
-  const acceptPassage = (captured, passage, text) => {
+  const toggleSkip = (item) => setResult((previous) => ({
+    ...previous, skipped: previous.skipped.includes(item)
+      ? previous.skipped.filter((entry) => entry !== item) : [...previous.skipped, item]
+  }));
+  const acceptPassage = (captured, passage, text, item) => {
     if (!isCurrentSource(captured)) {
       setError("Source changed. Return to Job fit and check again before improving this passage.");
       return false;
@@ -61,14 +69,19 @@ export default function useCvRequirementCheck({ cvData, jobDescription = "", mod
       setError("The passage editor is unavailable. Reopen this CV before accepting.");
       return false;
     }
-    if (onPassageAccept(passage, text, captured.cvData) === false) {
+    const next = onPassageAccept(passage, text, captured.cvData);
+    if (next === false) {
       setError("The source passage changed. Return to Job fit and check again.");
       return false;
     }
+    // Only the editor's exact next draft may continue this batch; evidence stays tied to cvText.
+    const expected = next && typeof next === "object" ? JSON.stringify([jobDescription, next]) : snapshot;
+    setResult({ ...result, edited: [...result.edited, item], snapshot: expected,
+      version: captured.version + Number(expected !== snapshot) });
     return true;
   };
   return {
-    check, busy, error, missing, result, stale,
+    check, busy: busy || syncing, syncing, error, missing, result, stale, toggleSkip,
     captureSource, isCurrentSource, acceptPassage, sourceVersion: source.current.version
   };
 }

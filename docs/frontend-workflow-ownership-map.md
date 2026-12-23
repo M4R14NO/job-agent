@@ -195,14 +195,20 @@ Required invariants:
   - Native disclosures expose job/CV quotations and source lines in single
     responsive blocks, with a touch-accessible Back to requirements action.
     Missing job description, CV content or model is named before a request.
-  - Review wording opens a single targeted-passage view in Job & AI without
-    generating anything. The original requirement, evidence and list position
-    remain mounted. Reject/Back restore the same requirement and scroll offset.
-    Source edits, including change-and-undo, invalidate navigation/proposals.
+  - Add experience / Improve wording opens `CvRequirementGuide` in Job & AI.
+    Experience notes are mandatory without evidence or for a new entry.
+    Placement suggests verified evidence or a new bullet at a named employer
+    (otherwise the first role). Only Generate suggestion requests wording.
+    Review supports editing, regenerating, discarding and explicit confirmation.
+    Discard/Back restore the original requirement. Skip is reversible.
+  - `useCvRequirementCheck` tracks edited/skipped items until a successful
+    recheck. Last-check evidence is never promoted by an edit. Only the exact
+    next draft returned by the editor permits continuing to another requirement;
+    unrelated edits including change-and-undo invalidate navigation/proposals.
   - `frontend/src/workflow/cvPassages.js` resolves verified Unicode-code-point
     evidence offsets to one complete editable canonical field, including multiline
-    fields. Missing/cross-field/ambiguous references require manual passage
-    selection; missing evidence also requires the user's own experience.
+    fields. Cross-field/ambiguous references require manual selection.
+    New experience bullets and skill items append instead of replacing siblings.
   - `frontend/src/components/CvPassageContext.js` connects the shared workspace's
     Job & AI panel to its mounted Content editor. The editor validates the whole
     current draft snapshot and applies only the selected field, preserving entry
