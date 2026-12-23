@@ -5,6 +5,7 @@ import CvProfileList from "./CvProfileList";
 import Applications from "./Applications";
 import { buildNextVersionedProfileId } from "../workflow/profiles/profileIdUtils";
 import CvIdModal from "./CvIdModal";
+import AppDialog from "./AppDialog";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 
 const EXAMPLE_CV_TEXT = `PROFILE
@@ -549,7 +550,7 @@ export default function CvEntry({
         <div className="cv-actions-dropdown-menu" role="menu">
           {isJobMode && !hideUpdateAction && (
             <button type="button" className="cv-actions-menu-item" role="menuitem"
-              onClick={() => { openNewEntryDialog("assign-id"); setActionsMenuOpen(false); }}>
+              onClick={() => { actionsMenuButtonRef.current?.focus(); openNewEntryDialog("assign-id"); setActionsMenuOpen(false); }}>
               <Plus size={14} /> New profile
             </button>
           )}
@@ -570,6 +571,7 @@ export default function CvEntry({
             type="button"
             className="cv-actions-menu-item"
             onClick={() => {
+              actionsMenuButtonRef.current?.focus();
               importFileInputRef.current?.click();
               setActionsMenuOpen(false);
             }}
@@ -599,6 +601,7 @@ export default function CvEntry({
               type="button"
               className="cv-actions-menu-item is-danger"
               onClick={() => {
+                actionsMenuButtonRef.current?.focus();
                 setDeleteDialogOpen(true);
                 setActionsMenuOpen(false);
               }}
@@ -970,19 +973,14 @@ export default function CvEntry({
         })}
       </div>}
       {cvEntryError && <p className="error" role="alert">{cvEntryError}</p>}
-      {importError ? <p className="error">{importError}</p> : null}
+      {importError && !importDialogOpen && <p className="error" role="alert">{importError}</p>}
 
       {deleteDialogOpen ? (
-        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="delete-profiles-title">
-          <div className="modal-backdrop" onClick={() => setDeleteDialogOpen(false)} />
-          <div className="modal-card">
-            <div className="modal-header">
-              <h2 id="delete-profiles-title">Delete selected profiles?</h2>
-            </div>
+        <AppDialog title="Delete selected profiles?" onCancel={() => setDeleteDialogOpen(false)} busy={isDeletingProfiles}>
             <p className="helper">
               You are about to delete {selectedPersistedProfileIds.length} profile(s). This action cannot be undone.
             </p>
-            <div className="inline-actions">
+            <div className="modal-actions">
               <button
                 type="button"
                 className="secondary"
@@ -1000,17 +998,11 @@ export default function CvEntry({
                 {isDeletingProfiles ? "Deleting..." : "Delete profiles"}
               </button>
             </div>
-          </div>
-        </div>
+        </AppDialog>
       ) : null}
 
       {importDialogOpen ? (
-        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="import-profiles-title">
-          <div className="modal-backdrop" onClick={() => setImportDialogOpen(false)} />
-          <div className="modal-card">
-            <div className="modal-header">
-              <h2 id="import-profiles-title">Import CV profiles</h2>
-            </div>
+        <AppDialog title="Import CV profiles" onCancel={() => setImportDialogOpen(false)} busy={isImportingProfiles}>
             <p className="helper">
               Found {importPreview?.validCount || 0} valid profile(s) in file.
               {importPreview?.duplicateCount ? ` Ignored ${importPreview.duplicateCount} duplicate/invalid row(s).` : ""}
@@ -1023,11 +1015,13 @@ export default function CvEntry({
               <input
                 type="checkbox"
                 checked={overwriteOnImport}
+                disabled={isImportingProfiles}
                 onChange={(event) => setOverwriteOnImport(event.target.checked)}
               />
               Overwrite existing profiles with the same profile ID
             </label>
-            <div className="inline-actions">
+            {importError && <p className="error" role="alert">{importError}</p>}
+            <div className="modal-actions">
               <button
                 type="button"
                 className="secondary"
@@ -1045,31 +1039,26 @@ export default function CvEntry({
                 {isImportingProfiles ? "Importing..." : "Import profiles"}
               </button>
             </div>
-          </div>
-        </div>
+        </AppDialog>
       ) : null}
 
       {remapDialogOpen && (
-        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="remap-name-title">
-          <div className="modal-backdrop" onClick={() => setRemapDialogOpen(false)} />
-          <div className="modal-card">
-            <div className="modal-header">
-              <h2 id="remap-name-title">Choose a name for the new profile version</h2>
-            </div>
+        <AppDialog title="Choose a name for the new profile version" onCancel={() => setRemapDialogOpen(false)}>
             <p className="helper">A new tailored profile will be generated using your CV text and saved under this name.</p>
             <div>
               <label htmlFor="remapProfileName" className="label">New profile name</label>
               <input
                 id="remapProfileName"
+                data-initial-focus
                 type="text"
                 value={remapProfileName}
                 onChange={(e) => setRemapProfileName(e.target.value)}
               />
             </div>
             {remapTargetExists ? (
-              <p className="error">This name already exists. Continuing will overwrite the existing profile and previous data cannot be recovered.</p>
+              <p className="error" role="alert">This name already exists. Continuing will overwrite the existing profile and previous data cannot be recovered.</p>
             ) : null}
-            <div className="inline-actions">
+            <div className="modal-actions">
               <button type="button" className="secondary" onClick={() => setRemapDialogOpen(false)}>
                 Cancel
               </button>
@@ -1082,8 +1071,7 @@ export default function CvEntry({
                 {remapTargetExists ? "Overwrite existing profile" : "Create new profile version"}
               </button>
             </div>
-          </div>
-        </div>
+        </AppDialog>
       )}
 
       <CvIdModal

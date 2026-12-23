@@ -16,6 +16,7 @@ vi.mock("../api/llm", () => ({
 let host, root;
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
   document.body.append(host);
@@ -34,7 +35,8 @@ const mount = async (props = {}) => act(async () => {
     selectedModel="test-model" {...props} /></ChakraProvider>);
 });
 const click = async (label) => act(async () => {
-  const button = [...host.querySelectorAll("button")].find((item) => item.textContent === label);
+  const scope = document.querySelector("dialog.modal[open]") || host;
+  const button = [...scope.querySelectorAll("button")].find((item) => item.textContent === label);
   expect(button).toBeDefined();
   button.click();
 });
@@ -77,21 +79,40 @@ it("edits and saves a separate letter from the active CV and reopens it for the 
 
 it("protects edits on declined regeneration, verification failure and late completion after cancel", async () => {
   api.loadCoverLetter.mockResolvedValue("Original");
-  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
-  vi.stubGlobal("confirm", confirm);
   await mount({ outputLanguage: "english" });
   await click("Open cover letter");
   await click("Regenerate draft");
+  await click("Cancel");
   expect(api.generateCoverLetter).not.toHaveBeenCalled();
   api.generateCoverLetter.mockRejectedValueOnce(new Error("Could not verify"));
   await click("Regenerate draft");
+  await click("Replace draft");
   expect(host.querySelector("dialog [role=alert]").textContent).toContain("Could not verify");
   let resolve;
   api.generateCoverLetter.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
   await click("Regenerate draft");
+  await click("Replace draft");
   await click("Cancel generation");
   await act(() => resolve("Late draft"));
   expect(host.querySelector('[aria-label="Cover letter draft"]').value).toBe("Original");
+});
+
+it("keeps unsaved letter text on Escape and discards only after confirmation", async () => {
+  api.loadCoverLetter.mockResolvedValue("");
+  api.generateCoverLetter.mockResolvedValue("Draft");
+  await mount({ outputLanguage: "english" });
+  await click("Open cover letter");
+  await click("Generate draft");
+  await click("Back");
+  await act(() => {
+    document.querySelector("dialog.modal").dispatchEvent(new Event("cancel", { cancelable: true }));
+  });
+  expect(document.querySelector("dialog.modal")).toBeNull();
+  expect(host.querySelector('[aria-label="Cover letter draft"]').value).toBe("Draft");
+  await click("Back");
+  await click("Discard changes");
+  expect(host.querySelector("dialog")).toBeNull();
+  expect(api.saveCoverLetter).not.toHaveBeenCalled();
 });
 
 it.each([

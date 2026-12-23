@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { getCvProfile, saveCvProfile } from "../api/llm";
 
 export function useCvReviewOverwriteDialogController(options = {}) {
@@ -195,15 +195,6 @@ export default function useCvDialogsController(options = {}) {
     error: "",
     diff: null
   });
-
-  useEffect(() => {
-    if (isCvIdModalOpen) {
-      document.body.classList.add("modal-open");
-      return () => document.body.classList.remove("modal-open");
-    }
-    document.body.classList.remove("modal-open");
-    return undefined;
-  }, [isCvIdModalOpen]);
 
   const openCvIdModal = useCallback(({ canonical, templateId, outputLanguage, jobContext }) => {
     const existingIds = cvProfiles.map((profile) => profile.profile_id);

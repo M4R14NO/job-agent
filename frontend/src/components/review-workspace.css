@@ -398,7 +398,7 @@
   gap: var(--action-gap);
 }
 
-.cv-workspace-job-ai :is(button, summary, input, select, textarea) {
+.cv-workspace-job-ai :is(button, summary) {
   min-height: 44px;
   min-width: 44px;
   max-width: 100%;
@@ -571,12 +571,6 @@
 .cv-workspace-job-ai details[open] > :not(summary) {
   margin: 4px 8px 8px;
   width: auto;
-}
-
-.cv-workspace-job-ai :is(input, select, textarea) {
-  border: 1px solid var(--chakra-colors-workspace-border);
-  border-radius: 8px;
-  background: var(--chakra-colors-workspace-surface);
 }
 
 .cv-workspace-job-ai :is(summary, input, select, textarea):focus-visible {
@@ -951,19 +945,19 @@
   color: var(--chakra-colors-workspace-muted);
 }
 
-.cv-workspace .field-grid,
-.cv-workspace .personal-fields-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+.cv-workspace :is(.field-grid, .personal-fields-grid) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(180px, 50% - 8px)), 1fr));
+  gap: 12px 16px;
 }
 
 .cv-workspace :is(input, select, textarea) {
   max-width: 100%;
-  border-radius: 8px;
-  border-color: var(--chakra-colors-workspace-border);
-  font: inherit;
-  font-size: 14px;
-  min-height: 44px;
   min-width: 0;
+}
+
+.workspace-section-body textarea {
+  min-height: 96px;
+  field-sizing: content;
 }
 
 .cv-workspace .workspace-section-picker {

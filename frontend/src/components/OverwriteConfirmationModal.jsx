@@ -1,5 +1,6 @@
 import { AlertTriangle, Save, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import AppDialog from "./AppDialog";
 
 function renderChangeBadge(type) {
   if (type === "added") return <span className="overwrite-badge overwrite-badge-added">Added</span>;
@@ -47,20 +48,8 @@ export default function OverwriteConfirmationModal({
   const templateGroupOpenDefault = templateLayoutChanges.length > 0 && totalChangeCount <= 4;
 
   useEffect(() => {
-    if (!isOpen) return undefined;
-    document.body.classList.add("modal-open");
     setShowRenameFlow(false);
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        onCancel?.();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.classList.remove("modal-open");
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, onCancel]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -70,13 +59,11 @@ export default function OverwriteConfirmationModal({
     : (isBusy ? "Saving..." : "Overwrite existing profile");
 
   return (
-    <div className="modal" role="dialog" aria-modal="true" aria-labelledby="overwrite-title">
-      <div className="modal-backdrop" onClick={onCancel} />
-      <div className="modal-card overwrite-modal-card">
+    <AppDialog className="overwrite-modal-card" busy={isBusy} onCancel={onCancel}
+      eyebrow={isSwitchMode ? "Unsaved changes" : "Confirm overwrite"}
+      title={isSwitchMode ? "Review changes before switching profile" : "Review detected profile changes"}>
         <div className="overwrite-modal-header">
           <div>
-            <p className="eyebrow">{isSwitchMode ? "Unsaved changes" : "Confirm overwrite"}</p>
-            <h2 id="overwrite-title">{isSwitchMode ? "Review changes before switching profile" : "Review detected profile changes"}</h2>
             <p className="helper">
               {isSwitchMode
                 ? "Save the current draft before opening another profile, or switch immediately and discard unsaved edits."
@@ -266,6 +253,8 @@ export default function OverwriteConfirmationModal({
             <div className="overwrite-rename-actions">
               <input
                 id="suggestedProfileId"
+                autoFocus
+                disabled={isBusy}
                 value={suggestedProfileId}
                 onChange={(event) => onSuggestedProfileIdChange(event.target.value)}
                 placeholder="new-profile-name"
@@ -277,9 +266,9 @@ export default function OverwriteConfirmationModal({
           </div>
         )}
 
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
 
-        <div className="overwrite-modal-actions">
+        <div className="modal-actions overwrite-modal-actions">
           <div className="overwrite-modal-actions-right">
             <button type="button" className="overwrite-btn overwrite-btn-neutral" onClick={onCancel} disabled={isBusy}>
               <X size={14} /> Cancel
@@ -287,7 +276,7 @@ export default function OverwriteConfirmationModal({
             {isSwitchMode ? (
               <button
                 type="button"
-                className="overwrite-btn overwrite-btn-secondary"
+                className="overwrite-btn overwrite-btn-danger"
                 onClick={onSwitchWithoutSaving}
                 disabled={isBusy}
               >
@@ -304,12 +293,11 @@ export default function OverwriteConfirmationModal({
                 <Save size={14} /> Save as new profile
               </button>
             ) : null}
-            <button type="button" className="overwrite-btn overwrite-btn-danger" onClick={onConfirmOverwrite} disabled={isBusy}>
+            <button type="button" className={isSwitchMode ? "primary" : "overwrite-btn overwrite-btn-danger"} onClick={onConfirmOverwrite} disabled={isBusy}>
               <AlertTriangle size={14} /> {primaryButtonLabel}
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </AppDialog>
   );
 }

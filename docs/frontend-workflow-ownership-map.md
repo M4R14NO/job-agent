@@ -15,6 +15,11 @@ It reflects:
 - [styles.css](../frontend/src/styles.css) shares action metrics between Chakra and native controls using the [workspace theme](../frontend/src/theme.js). Use Chakra `Button` (blue solid, outline, ghost or red ghost) and `IconButton` with an accessible name. Native equivalents are `primary`, `secondary`, `ghost`, `btn-danger` and `icon-button`. Use `llm-action-button` for suggestions; primary generation actions stay blue.
 - Use 14px semibold labels, 16px icons, an 8px gap and the shared radius. Default targets are at least 44px square. Reserve `btn-sm` for compact desktop toolbars (36px minimum on fine pointers). Keep navigation, tabs and selection cards distinct from actions.
 
+## Shared forms and dialogs
+
+- Use a wrapping `label.form-field` or an explicit label/control pair. The shared editor gives headline and email a full row. Section titles in [CvReview](../frontend/src/components/CvReview.jsx) remain local until Enter or Apply; Escape and Cancel discard the draft. Clearing and applying resets the default title.
+- Mount [AppDialog](../frontend/src/components/AppDialog.jsx) only while open. It owns modal focus, the close button, Escape and backdrop dismissal. Mark a preferred field with `data-initial-focus`, use `modal-actions` with Cancel first, and disable actions while busy. Show errors inside the dialog. Fullscreen PDF and letter editors keep their own layouts.
+
 ## Composition root
 - `frontend/src/App.jsx`
   - Role: composition and wiring across domains.

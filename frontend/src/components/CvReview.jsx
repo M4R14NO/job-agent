@@ -785,6 +785,34 @@ const buildOverwriteDiff = ({ existingProfile, pendingPayload, targetProfileId }
   };
 };
 
+function SectionTitleEditor({ title, onApply, onClose }) {
+  const [draft, setDraft] = useState(title);
+  const apply = () => {
+    if (draft.trim() !== title) onApply(draft.trim());
+    onClose();
+  };
+  return <div className="section-title-editor" onKeyDown={(event) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    } else if (event.key === "Enter" && event.target.tagName === "INPUT") {
+      event.preventDefault();
+      apply();
+    }
+  }}>
+    <input aria-label="Section title" autoFocus onFocus={(event) => event.target.select()}
+      value={draft} onChange={(event) => setDraft(event.target.value)} />
+    <button type="button" className="icon-button" aria-label="Apply title" title="Apply title" onClick={apply}>
+      <Check />
+    </button>
+    <button type="button" className="icon-button" aria-label="Cancel rename" title="Cancel rename" onClick={onClose}>
+      <X />
+    </button>
+  </div>;
+}
+
 export default function CvReview({
   canonical,
   job,
@@ -840,6 +868,7 @@ export default function CvReview({
     ...sectionLabelOverridesRef.current,
   }));
   const [editingLabelKey, setEditingLabelKey] = useState(null);
+  const restoreLabelFocus = useRef(null);
   const [rewriteOpen, setRewriteOpen] = useState(false);
   const [localSaveProfileOpen, setLocalSaveProfileOpen] = useState(false);
   const saveProfileOpen = advancedOpen ?? localSaveProfileOpen;
@@ -1483,6 +1512,25 @@ export default function CvReview({
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const renameTrigger = (key) => ({
+    onClick: () => setEditingLabelKey(key),
+    ref: (button) => {
+      if (button && restoreLabelFocus.current === key) {
+        restoreLabelFocus.current = null;
+        button.focus({ preventScroll: true });
+      }
+    }
+  });
+
+  const renderTitleEditor = (key) => (
+    <SectionTitleEditor title={sectionLabels[key] || SECTION_LABELS[key]}
+      onApply={(title) => updateSectionLabel(key, title)}
+      onClose={() => {
+        restoreLabelFocus.current = key;
+        setEditingLabelKey(null);
+      }} />
+  );
+
   const renderWorkspaceSection = ({ key, title, content }) => {
     const sourceKey = PREVIEW_SECTION_TO_CANONICAL[key] || key;
     const source = previewPayload?.[key === "writing" ? "writings" : key] ?? formData[sourceKey];
@@ -1494,7 +1542,7 @@ export default function CvReview({
     const isOpen = Boolean(expandedSections[key]);
     return <section key={key} className="workspace-cv-section"
       ref={(element) => { sectionRefs.current[key] = element; }}>
-      <button type="button" className="workspace-section-toggle"
+      {editingLabelKey === key && isOpen ? renderTitleEditor(key) : <button type="button" className="workspace-section-toggle"
         aria-label={count === null ? title : `${title}, ${countLabel}`}
         aria-describedby={sectionErrors[key] ? `${fieldId}-section-error-${key}` : undefined}
         aria-expanded={isOpen} aria-controls={`${fieldId}-section-${key}`}
@@ -1503,7 +1551,7 @@ export default function CvReview({
         <strong>{title}</strong>
         <span className="workspace-section-summary">{summary}</span>
         {sectionErrors[key] && <span id={`${fieldId}-section-error-${key}`} className="workspace-section-error">Check fields</span>}
-      </button>
+      </button>}
       <div id={`${fieldId}-section-${key}`} className="workspace-section-body" hidden={!isOpen}>
         {content}
         {sectionErrors[key] && <p className="workspace-section-error" role="alert">Check the highlighted or invalid fields in this section.</p>}
@@ -1958,6 +2006,7 @@ export default function CvReview({
         return (
           <>
           <textarea
+            aria-label={sectionLabels.summary || SECTION_LABELS.summary}
             value={previewPayload.summary || ""}
             onChange={(event) => updatePreviewField("summary", event.target.value)}
           />
@@ -1979,20 +2028,18 @@ export default function CvReview({
                   </button>
                 </div>
                 <div className="field-grid">
-                  <div>
-                    <label className="label">Category</label>
+                  <label className="form-field">Category
                     <input
                       value={skill.category || ""}
                       onChange={(event) => updatePreviewListItem("skills", idx, { category: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">List</label>
+                  </label>
+                  <label className="form-field">List
                     <input
                       value={skill.list || ""}
                       onChange={(event) => updatePreviewListItem("skills", idx, { list: event.target.value })}
                     />
-                  </div>
+                  </label>
                 </div>
               </div>
             ))}
@@ -2020,20 +2067,18 @@ export default function CvReview({
                   </button>
                 </div>
                 <div className="field-grid">
-                  <div>
-                    <label className="label">Name</label>
+                  <label className="form-field">Name
                     <input
                       value={lang.name || ""}
                       onChange={(event) => updatePreviewListItem("languages", idx, { name: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Level</label>
+                  </label>
+                  <label className="form-field">Level
                     <input
                       value={lang.level || ""}
                       onChange={(event) => updatePreviewListItem("languages", idx, { level: event.target.value })}
                     />
-                  </div>
+                  </label>
                 </div>
               </div>
             ))}
@@ -2061,6 +2106,7 @@ export default function CvReview({
                   </button>
                 </div>
                 <input
+                  aria-label={`Interest ${idx + 1}`}
                   value={interest.name || ""}
                   onChange={(event) => updatePreviewListItem("interests", idx, { name: event.target.value })}
                 />
@@ -2090,42 +2136,39 @@ export default function CvReview({
                   </button>
                 </div>
                 <div className="field-grid">
-                  <div>
-                    <label className="label">Title</label>
+                  <label className="form-field">Title
                     <input
                       value={entry.title || ""}
                       onChange={(event) => updatePreviewListItem("experience", idx, { title: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Organization</label>
+                  </label>
+                  <label className="form-field">Organization
                     <input
                       value={entry.organization || ""}
                       onChange={(event) => updatePreviewListItem("experience", idx, { organization: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Location</label>
+                  </label>
+                  <label className="form-field">Location
                     <input
                       value={entry.location || ""}
                       onChange={(event) => updatePreviewListItem("experience", idx, { location: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Period</label>
+                  </label>
+                  <label className="form-field">Period
                     <input
                       value={entry.period || ""}
                       onChange={(event) => updatePreviewListItem("experience", idx, { period: event.target.value })}
                     />
-                  </div>
+                  </label>
                 </div>
-                <label className="label">Details (one per line)</label>
-                <textarea
-                  value={(entry.details || []).join("\n")}
-                  onChange={(event) =>
-                    updatePreviewListItem("experience", idx, { details: event.target.value.split("\n") })
-                  }
-                />
+                <label className="form-field">Details (one per line)
+                  <textarea
+                    value={(entry.details || []).join("\n")}
+                    onChange={(event) =>
+                      updatePreviewListItem("experience", idx, { details: event.target.value.split("\n") })
+                    }
+                  />
+                </label>
                 {renderPreviewDetailsSuggestion("experience", idx, entry, `Experience · Role ${idx + 1}`)}
               </div>
             ))}
@@ -2153,42 +2196,39 @@ export default function CvReview({
                   </button>
                 </div>
                 <div className="field-grid">
-                  <div>
-                    <label className="label">Role</label>
+                  <label className="form-field">Role
                     <input
                       value={entry.role || ""}
                       onChange={(event) => updatePreviewListItem("volunteer", idx, { role: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Organization</label>
+                  </label>
+                  <label className="form-field">Organization
                     <input
                       value={entry.organization || ""}
                       onChange={(event) => updatePreviewListItem("volunteer", idx, { organization: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Location</label>
+                  </label>
+                  <label className="form-field">Location
                     <input
                       value={entry.location || ""}
                       onChange={(event) => updatePreviewListItem("volunteer", idx, { location: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Period</label>
+                  </label>
+                  <label className="form-field">Period
                     <input
                       value={entry.period || ""}
                       onChange={(event) => updatePreviewListItem("volunteer", idx, { period: event.target.value })}
                     />
-                  </div>
+                  </label>
                 </div>
-                <label className="label">Details (one per line)</label>
-                <textarea
-                  value={(entry.details || []).join("\n")}
-                  onChange={(event) =>
-                    updatePreviewListItem("volunteer", idx, { details: event.target.value.split("\n") })
-                  }
-                />
+                <label className="form-field">Details (one per line)
+                  <textarea
+                    value={(entry.details || []).join("\n")}
+                    onChange={(event) =>
+                      updatePreviewListItem("volunteer", idx, { details: event.target.value.split("\n") })
+                    }
+                  />
+                </label>
                 {renderPreviewDetailsSuggestion("volunteer", idx, entry, `Volunteer · Role ${idx + 1}`)}
               </div>
             ))}
@@ -2216,34 +2256,30 @@ export default function CvReview({
                   </button>
                 </div>
                 <div className="field-grid">
-                  <div>
-                    <label className="label">Award</label>
+                  <label className="form-field">Award
                     <input
                       value={honor.award || ""}
                       onChange={(event) => updatePreviewListItem("honors", idx, { award: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Event</label>
+                  </label>
+                  <label className="form-field">Event
                     <input
                       value={honor.event || ""}
                       onChange={(event) => updatePreviewListItem("honors", idx, { event: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Location</label>
+                  </label>
+                  <label className="form-field">Location
                     <input
                       value={honor.location || ""}
                       onChange={(event) => updatePreviewListItem("honors", idx, { location: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Date</label>
+                  </label>
+                  <label className="form-field">Date
                     <input
                       value={honor.date || ""}
                       onChange={(event) => updatePreviewListItem("honors", idx, { date: event.target.value })}
                     />
-                  </div>
+                  </label>
                 </div>
               </div>
             ))}
@@ -2271,34 +2307,30 @@ export default function CvReview({
                   </button>
                 </div>
                 <div className="field-grid">
-                  <div>
-                    <label className="label">Title</label>
+                  <label className="form-field">Title
                     <input
                       value={cert.title || ""}
                       onChange={(event) => updatePreviewListItem("certificates", idx, { title: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Organization</label>
+                  </label>
+                  <label className="form-field">Organization
                     <input
                       value={cert.organization || ""}
                       onChange={(event) => updatePreviewListItem("certificates", idx, { organization: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Location</label>
+                  </label>
+                  <label className="form-field">Location
                     <input
                       value={cert.location || ""}
                       onChange={(event) => updatePreviewListItem("certificates", idx, { location: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Date</label>
+                  </label>
+                  <label className="form-field">Date
                     <input
                       value={cert.date || ""}
                       onChange={(event) => updatePreviewListItem("certificates", idx, { date: event.target.value })}
                     />
-                  </div>
+                  </label>
                 </div>
               </div>
             ))}
@@ -2326,42 +2358,39 @@ export default function CvReview({
                   </button>
                 </div>
                 <div className="field-grid">
-                  <div>
-                    <label className="label">Role</label>
+                  <label className="form-field">Role
                     <input
                       value={writing.role || ""}
                       onChange={(event) => updatePreviewListItem("writings", idx, { role: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Title</label>
+                  </label>
+                  <label className="form-field">Title
                     <input
                       value={writing.title || ""}
                       onChange={(event) => updatePreviewListItem("writings", idx, { title: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Location</label>
+                  </label>
+                  <label className="form-field">Location
                     <input
                       value={writing.location || ""}
                       onChange={(event) => updatePreviewListItem("writings", idx, { location: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Period</label>
+                  </label>
+                  <label className="form-field">Period
                     <input
                       value={writing.period || ""}
                       onChange={(event) => updatePreviewListItem("writings", idx, { period: event.target.value })}
                     />
-                  </div>
+                  </label>
                 </div>
-                <label className="label">Details (one per line)</label>
-                <textarea
-                  value={(writing.details || []).join("\n")}
-                  onChange={(event) =>
-                    updatePreviewListItem("writings", idx, { details: event.target.value.split("\n") })
-                  }
-                />
+                <label className="form-field">Details (one per line)
+                  <textarea
+                    value={(writing.details || []).join("\n")}
+                    onChange={(event) =>
+                      updatePreviewListItem("writings", idx, { details: event.target.value.split("\n") })
+                    }
+                  />
+                </label>
                 {renderPreviewDetailsSuggestion("writings", idx, writing, `Publications · Entry ${idx + 1}`)}
               </div>
             ))}
@@ -2389,42 +2418,39 @@ export default function CvReview({
                   </button>
                 </div>
                 <div className="field-grid">
-                  <div>
-                    <label className="label">Degree</label>
+                  <label className="form-field">Degree
                     <input
                       value={entry.degree || ""}
                       onChange={(event) => updatePreviewListItem("education", idx, { degree: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Institution</label>
+                  </label>
+                  <label className="form-field">Institution
                     <input
                       value={entry.institution || ""}
                       onChange={(event) => updatePreviewListItem("education", idx, { institution: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Location</label>
+                  </label>
+                  <label className="form-field">Location
                     <input
                       value={entry.location || ""}
                       onChange={(event) => updatePreviewListItem("education", idx, { location: event.target.value })}
                     />
-                  </div>
-                  <div>
-                    <label className="label">Period</label>
+                  </label>
+                  <label className="form-field">Period
                     <input
                       value={entry.period || ""}
                       onChange={(event) => updatePreviewListItem("education", idx, { period: event.target.value })}
                     />
-                  </div>
+                  </label>
                 </div>
-                <label className="label">Details (one per line)</label>
-                <textarea
-                  value={(entry.details || []).join("\n")}
-                  onChange={(event) =>
-                    updatePreviewListItem("education", idx, { details: event.target.value.split("\n") })
-                  }
-                />
+                <label className="form-field">Details (one per line)
+                  <textarea
+                    value={(entry.details || []).join("\n")}
+                    onChange={(event) =>
+                      updatePreviewListItem("education", idx, { details: event.target.value.split("\n") })
+                    }
+                  />
+                </label>
                 {renderPreviewDetailsSuggestion("education", idx, entry, `Education · Entry ${idx + 1}`)}
               </div>
             ))}
@@ -2594,7 +2620,7 @@ export default function CvReview({
     const rawValue = payloadValue ?? (canonicalValue || stashedValue || "");
     const displayValue = isHidden ? "" : rawValue;
     return (
-      <div key={previewKey} className={`personal-field-row${isHidden ? " field-hidden" : ""}`}>
+      <div key={previewKey} className={`personal-field-row${isHidden ? " field-hidden" : ""}${["position", "email"].includes(previewKey) ? " is-full-width" : ""}`}>
         <label className="label" htmlFor={`${fieldId}-${previewKey}`}>{label}</label>
         <div className="personal-field-input-row">
           <input
@@ -2664,7 +2690,7 @@ export default function CvReview({
           {!workspaceMode && (templateId === "awesomecv" || templateId === "hipstercv")
             && typeof onUploadProfileImage === "function" && (
             <div className="personal-field-row is-full-width">
-              <label className="label">Profile image</label>
+              <span className="label">Profile image</span>
               <div className="profile-image-row">
                 {applicationContext?.profile_image && !profileImagePreviewError ? (
                   <img
@@ -2699,6 +2725,7 @@ export default function CvReview({
                 <div className="profile-image-uploader">
                   <input
                     type="file"
+                    aria-label="Profile image"
                     accept="image/png,image/jpeg,image/webp"
                     onChange={handleProfileImageChange}
                     disabled={isUploadingProfileImage}
@@ -2736,6 +2763,7 @@ export default function CvReview({
       content: isEnabled ? (
         <>
         <textarea
+          aria-label={sectionLabels.summary || SECTION_LABELS.summary}
           value={formData.summary}
           onChange={(e) => updateField("summary", e.target.value)}
           placeholder="Short professional summary"
@@ -2788,28 +2816,25 @@ export default function CvReview({
                 </div>
               </div>
               <div className="field-grid">
-                <div>
-                  <label className="label">Title</label>
+                <label className="form-field">Title
                   <input value={entry.title} onChange={(e) => updateListItem("experience", index, { title: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Organization</label>
+                </label>
+                <label className="form-field">Organization
                   <input value={entry.organization} onChange={(e) => updateListItem("experience", index, { organization: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Location</label>
+                </label>
+                <label className="form-field">Location
                   <input value={entry.location} onChange={(e) => updateListItem("experience", index, { location: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Period</label>
+                </label>
+                <label className="form-field">Period
                   <input value={entry.period} onChange={(e) => updateListItem("experience", index, { period: e.target.value })} />
-                </div>
+                </label>
               </div>
-              <label className="label">Highlights (one per line)</label>
-              <textarea
-                value={bulletsToText(entry.bullets)}
-                onChange={(e) => updateListItem("experience", index, { bullets: textToBullets(e.target.value, "exp_bullet") })}
-              />
+              <label className="form-field">Highlights (one per line)
+                <textarea
+                  value={bulletsToText(entry.bullets)}
+                  onChange={(e) => updateListItem("experience", index, { bullets: textToBullets(e.target.value, "exp_bullet") })}
+                />
+              </label>
               {renderSuggestion(`Experience · Role ${index + 1}`, bulletsToText(entry.bullets),
                 (text) => updateListItem("experience", index, { bullets: textToBullets(text, "exp_bullet") }), entry.id)}
             </div>
@@ -2861,28 +2886,25 @@ export default function CvReview({
                 </div>
               </div>
               <div className="field-grid">
-                <div>
-                  <label className="label">Degree</label>
+                <label className="form-field">Degree
                   <input value={entry.degree} onChange={(e) => updateListItem("education", index, { degree: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Institution</label>
+                </label>
+                <label className="form-field">Institution
                   <input value={entry.institution} onChange={(e) => updateListItem("education", index, { institution: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Location</label>
+                </label>
+                <label className="form-field">Location
                   <input value={entry.location} onChange={(e) => updateListItem("education", index, { location: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Period</label>
+                </label>
+                <label className="form-field">Period
                   <input value={entry.period} onChange={(e) => updateListItem("education", index, { period: e.target.value })} />
-                </div>
+                </label>
               </div>
-              <label className="label">Details (one per line)</label>
-              <textarea
-                value={bulletsToText(entry.bullets)}
-                onChange={(e) => updateListItem("education", index, { bullets: textToBullets(e.target.value, "edu_bullet") })}
-              />
+              <label className="form-field">Details (one per line)
+                <textarea
+                  value={bulletsToText(entry.bullets)}
+                  onChange={(e) => updateListItem("education", index, { bullets: textToBullets(e.target.value, "edu_bullet") })}
+                />
+              </label>
               {renderSuggestion(`Education · Entry ${index + 1}`, bulletsToText(entry.bullets),
                 (text) => updateListItem("education", index, { bullets: textToBullets(text, "edu_bullet") }), entry.id)}
             </div>
@@ -2927,12 +2949,10 @@ export default function CvReview({
                 </div>
               </div>
               <div className="field-grid">
-                <div>
-                  <label className="label">Category</label>
+                <label className="form-field">Category
                   <input value={entry.category} onChange={(e) => updateListItem("skills", index, { category: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Items (comma separated)</label>
+                </label>
+                <label className="form-field">Items (comma separated)
                   <input
                     value={entry.items.join(", ")}
                     onChange={(e) =>
@@ -2941,7 +2961,7 @@ export default function CvReview({
                       })
                     }
                   />
-                </div>
+                </label>
               </div>
             </div>
           ))}
@@ -2992,28 +3012,25 @@ export default function CvReview({
                 </div>
               </div>
               <div className="field-grid">
-                <div>
-                  <label className="label">Role</label>
+                <label className="form-field">Role
                   <input value={entry.role} onChange={(e) => updateListItem("volunteer", index, { role: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Organization</label>
+                </label>
+                <label className="form-field">Organization
                   <input value={entry.organization} onChange={(e) => updateListItem("volunteer", index, { organization: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Location</label>
+                </label>
+                <label className="form-field">Location
                   <input value={entry.location} onChange={(e) => updateListItem("volunteer", index, { location: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Period</label>
+                </label>
+                <label className="form-field">Period
                   <input value={entry.period} onChange={(e) => updateListItem("volunteer", index, { period: e.target.value })} />
-                </div>
+                </label>
               </div>
-              <label className="label">Highlights (one per line)</label>
-              <textarea
-                value={bulletsToText(entry.bullets)}
-                onChange={(e) => updateListItem("volunteer", index, { bullets: textToBullets(e.target.value, "vol_bullet") })}
-              />
+              <label className="form-field">Highlights (one per line)
+                <textarea
+                  value={bulletsToText(entry.bullets)}
+                  onChange={(e) => updateListItem("volunteer", index, { bullets: textToBullets(e.target.value, "vol_bullet") })}
+                />
+              </label>
               {renderSuggestion(`Volunteer · Role ${index + 1}`, bulletsToText(entry.bullets),
                 (text) => updateListItem("volunteer", index, { bullets: textToBullets(text, "vol_bullet") }), entry.id)}
             </div>
@@ -3058,14 +3075,12 @@ export default function CvReview({
                 </div>
               </div>
               <div className="field-grid">
-                <div>
-                  <label className="label">Name</label>
+                <label className="form-field">Name
                   <input value={entry.name} onChange={(e) => updateListItem("languages", index, { name: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Level</label>
+                </label>
+                <label className="form-field">Level
                   <input value={entry.level} onChange={(e) => updateListItem("languages", index, { level: e.target.value })} />
-                </div>
+                </label>
               </div>
             </div>
           ))}
@@ -3108,7 +3123,7 @@ export default function CvReview({
                   <button type="button" className="btn-danger" onClick={() => removeListItem("interests", index)}>Remove</button>
                 </div>
               </div>
-              <input value={entry.name} onChange={(e) => updateListItem("interests", index, { name: e.target.value })} />
+              <input aria-label={`Interest ${index + 1}`} value={entry.name} onChange={(e) => updateListItem("interests", index, { name: e.target.value })} />
             </div>
           ))}
         </>
@@ -3151,18 +3166,15 @@ export default function CvReview({
                 </div>
               </div>
               <div className="field-grid">
-                <div>
-                  <label className="label">Title</label>
+                <label className="form-field">Title
                   <input value={entry.title} onChange={(e) => updateListItem("awards", index, { title: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Issuer</label>
+                </label>
+                <label className="form-field">Issuer
                   <input value={entry.issuer} onChange={(e) => updateListItem("awards", index, { issuer: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Year</label>
+                </label>
+                <label className="form-field">Year
                   <input value={entry.year} onChange={(e) => updateListItem("awards", index, { year: e.target.value })} />
-                </div>
+                </label>
               </div>
             </div>
           ))}
@@ -3206,18 +3218,15 @@ export default function CvReview({
                 </div>
               </div>
               <div className="field-grid">
-                <div>
-                  <label className="label">Title</label>
+                <label className="form-field">Title
                   <input value={entry.title} onChange={(e) => updateListItem("certificates", index, { title: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Issuer</label>
+                </label>
+                <label className="form-field">Issuer
                   <input value={entry.issuer} onChange={(e) => updateListItem("certificates", index, { issuer: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Year</label>
+                </label>
+                <label className="form-field">Year
                   <input value={entry.year} onChange={(e) => updateListItem("certificates", index, { year: e.target.value })} />
-                </div>
+                </label>
               </div>
             </div>
           ))}
@@ -3261,21 +3270,19 @@ export default function CvReview({
                 </div>
               </div>
               <div className="field-grid">
-                <div>
-                  <label className="label">Title</label>
+                <label className="form-field">Title
                   <input value={entry.title} onChange={(e) => updateListItem("publications", index, { title: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Venue</label>
+                </label>
+                <label className="form-field">Venue
                   <input value={entry.venue} onChange={(e) => updateListItem("publications", index, { venue: e.target.value })} />
-                </div>
-                <div>
-                  <label className="label">Year</label>
+                </label>
+                <label className="form-field">Year
                   <input value={entry.year} onChange={(e) => updateListItem("publications", index, { year: e.target.value })} />
-                </div>
+                </label>
               </div>
-              <label className="label">Notes</label>
-              <textarea value={entry.notes} onChange={(e) => updateListItem("publications", index, { notes: e.target.value })} />
+              <label className="form-field">Notes
+                <textarea value={entry.notes} onChange={(e) => updateListItem("publications", index, { notes: e.target.value })} />
+              </label>
               {renderSuggestion(`Publications · Entry ${index + 1}`, entry.notes,
                 (text) => updateListItem("publications", index, { notes: text }), entry.id)}
             </div>
@@ -3380,21 +3387,12 @@ export default function CvReview({
               <span aria-hidden="true">⋮⋮</span>
               <span aria-hidden="true">⋮⋮</span>
             </button> : null}
-            {editingLabelKey === key ? (
-              <input
-                className="section-label-input"
-                value={sectionLabels[key] ?? SECTION_LABELS[key]}
-                autoFocus
-                onChange={(e) => updateSectionLabel(key, e.target.value)}
-                onBlur={() => setEditingLabelKey(null)}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") setEditingLabelKey(null); }}
-              />
-            ) : (
+            {editingLabelKey === key ? renderTitleEditor(key) : (
               <button
                 type="button"
                 className="section-label-btn"
                 title="Click to rename section"
-                onClick={() => setEditingLabelKey(key)}
+                {...renameTrigger(key)}
               >
                 {sectionLabels[key] ?? SECTION_LABELS[key]}
                 <Pencil size={12} className="section-label-edit-icon" aria-hidden="true" />
@@ -3443,21 +3441,12 @@ export default function CvReview({
       <div key="preview-sidebar-contact" className="preview-card">
         <div className="preview-card-header">
           <div className="preview-card-title">
-            {editingLabelKey === key ? (
-              <input
-                className="section-label-input"
-                value={sectionLabels[key] ?? SECTION_LABELS[key]}
-                autoFocus
-                onChange={(e) => updateSectionLabel(key, e.target.value)}
-                onBlur={() => setEditingLabelKey(null)}
-                onKeyDown={(e) => { if (e.key === "Enter" || e.key === "Escape") setEditingLabelKey(null); }}
-              />
-            ) : (
+            {editingLabelKey === key ? renderTitleEditor(key) : (
               <button
                 type="button"
                 className="section-label-btn"
                 title="Click to rename section"
-                onClick={() => setEditingLabelKey(key)}
+                {...renameTrigger(key)}
               >
                 {sectionLabels[key] ?? SECTION_LABELS[key]}
                 <Pencil size={12} className="section-label-edit-icon" aria-hidden="true" />
@@ -3611,6 +3600,7 @@ export default function CvReview({
                 </p>
                 <textarea
                   rows={4}
+                  aria-label="AI rewrite guidance"
                   placeholder="Example: Emphasize impact metrics and leadership. Keep bullets concise."
                   value={rewritePrompt}
                   onChange={(event) => setRewritePrompt(event.target.value)}
@@ -3643,17 +3633,14 @@ export default function CvReview({
                 title: sectionLabels[key] || SECTION_LABELS[key],
                 content: <>
                   <div className="inline-actions">
-                    <button type="button" className="ghost" title="Rename section"
-                      onClick={() => setEditingLabelKey(editingLabelKey === key ? null : key)}>
+                    {editingLabelKey !== key && <button type="button" className="ghost" title="Rename section"
+                      {...renameTrigger(key)}>
                       <Pencil size={14} /> Rename
-                    </button>
+                    </button>}
                     <button type="button" className="ghost" onClick={() => toggleSectionInReview(key)}>
                       {enabledSections.has(key) ? <><EyeOff size={14} /> Hide in PDF</> : <><Eye size={14} /> Show in PDF</>}
                     </button>
                   </div>
-                  {editingLabelKey === key && <input aria-label="Section title" value={sectionLabels[key] || SECTION_LABELS[key]}
-                    onChange={(event) => updateSectionLabel(key, event.target.value)}
-                    onKeyDown={(event) => { if (["Enter", "Escape"].includes(event.key)) setEditingLabelKey(null); }} />}
                   {enabledSections.has(key)
                     ? previewPayload ? renderPreviewEditorSection(key) : renderSection(key)
                     : <p className="helper">This section is hidden from the generated CV. Show it to edit.</p>}

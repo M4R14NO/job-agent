@@ -4,6 +4,7 @@ import { ArrowLeft, Mail, Sparkles } from "lucide-react";
 import { generateCoverLetter, loadCoverLetter, saveCoverLetter } from "../api/llm";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 import { cvSource } from "../workflow/cvPassages";
+import AppDialog from "./AppDialog";
 
 export default function CvCoverLetter({ profileId, cvData, job, outputLanguage, model, lmTimeout }) {
   const [open, setOpen] = useState(false);
@@ -58,7 +59,6 @@ function useLetterDraft({ context, language, model, lmTimeout, resume }) {
     };
   }, []);
   const generate = async () => {
-    if ((text || dirty) && !window.confirm("Replace the current letter with a new draft? Your saved copy stays unchanged until you save.")) return;
     const controller = new AbortController();
     generation.current = controller;
     setBusy("generating");
@@ -99,6 +99,7 @@ function LetterEditor(props) {
   const { context, target, language, missing, onClose } = props;
   const { saved, dirty, text, setText, busy, error, generate, cancel, save } = useLetterDraft(props);
   const dialog = useRef(null);
+  const [confirmation, setConfirmation] = useState(null);
   useEffect(() => {
     const node = dialog.current;
     node.showModal();
@@ -117,7 +118,9 @@ function LetterEditor(props) {
     };
   }, []);
   const back = () => {
-    if (busy !== "saving" && (!dirty || window.confirm("Discard unsaved cover letter changes?"))) onClose();
+    if (busy === "saving") return;
+    if (dirty) setConfirmation("discard");
+    else onClose();
   };
   return <dialog className="cv-letter" ref={dialog} aria-label="Cover letter" onCancel={(event) => {
     event.preventDefault();
@@ -135,7 +138,8 @@ function LetterEditor(props) {
       {missing.length > 0 && <p>Missing: {missing.join(", ")}.</p>}
       {busy === "generating"
         ? <Button variant="outline" onClick={cancel}>Cancel generation</Button>
-        : <Button variant="outline" disabled={!!busy || saved === null || !!missing.length} onClick={generate}>
+        : <Button variant="outline" disabled={!!busy || saved === null || !!missing.length}
+            onClick={() => text || dirty ? setConfirmation("replace") : generate()}>
           <Sparkles size={16} />{text ? "Regenerate draft" : "Generate draft"}
         </Button>}
       <textarea aria-label="Cover letter draft" placeholder="Write your letter or generate a draft from this CV."
@@ -147,5 +151,17 @@ function LetterEditor(props) {
         : busy === "saving" ? "Saving..." : dirty ? "Unsaved changes" : saved ? "Saved" : "Separate from CV and PDF"}</p>
       <Button colorPalette="blue" disabled={!!busy || !dirty || !text.trim()} onClick={save}>Save draft</Button>
     </footer>
+    {confirmation && <AppDialog onCancel={() => setConfirmation(null)}
+      title={confirmation === "discard" ? "Discard unsaved cover letter changes?" : "Replace the current letter with a new draft?"}>
+      <p className="helper">Your saved copy stays unchanged until you save.</p>
+      <div className="modal-actions">
+        <button type="button" className="secondary" onClick={() => setConfirmation(null)}>Cancel</button>
+        <button type="button" className="btn-danger" onClick={() => {
+          setConfirmation(null);
+          if (confirmation === "discard") onClose();
+          else generate();
+        }}>{confirmation === "discard" ? "Discard changes" : "Replace draft"}</button>
+      </div>
+    </AppDialog>}
   </dialog>;
 }

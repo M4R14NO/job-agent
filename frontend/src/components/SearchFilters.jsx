@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import AppDialog from "./AppDialog";
 
 const TIME_FILTERS = [
   { label: "Last day", value: 24 },
@@ -64,35 +65,6 @@ SKILLS
     const clamped = Math.min(Math.max(nextMinutes, 0.5), 10);
     onLmTimeoutChange(Math.round(clamped * 60));
   };
-
-  useEffect(() => {
-    if (!isRerankModalOpen) return undefined;
-    document.body.classList.add("modal-open");
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") {
-        setIsRerankModalOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.classList.remove("modal-open");
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isRerankModalOpen]);
-
-  useEffect(() => {
-    if (!isRerankModalOpen) return undefined;
-    const timer = window.setTimeout(() => {
-      const fieldId = "wishes";
-      const field = document.getElementById(fieldId);
-      if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
-        field.focus();
-      }
-    }, 30);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [isRerankModalOpen]);
 
   return (
     <>
@@ -211,28 +183,14 @@ SKILLS
       </div>
 
       {isRerankModalOpen && (
-        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="rerank-settings-title">
-          <div className="modal-backdrop" onClick={() => setIsRerankModalOpen(false)} />
-          <div className="modal-card rerank-modal-card">
-            <div className="panel-header">
-              <div>
-                    <p className="eyebrow">Job match coach</p>
-                    <h2 id="rerank-settings-title">Job match preferences</h2>
-              </div>
-              <button
-                className="ghost"
-                type="button"
-                onClick={() => setIsRerankModalOpen(false)}
-              >
-                Close
-              </button>
-            </div>
-
+        <AppDialog title="Job match preferences" eyebrow="Job match coach" className="rerank-modal-card"
+          onCancel={() => setIsRerankModalOpen(false)}>
             <div className="filters">
               <div>
                 <label htmlFor="wishes" className="label">Job wishes</label>
                 <textarea
                   id="wishes"
+                  data-initial-focus
                   rows={4}
                   placeholder="e.g. mission-driven teams, no on-call, EU time zones, climate tech"
                   value={wishes}
@@ -345,6 +303,9 @@ SKILLS
               </div>
 
               <div className="modal-actions">
+                <button className="secondary" type="button" onClick={() => setIsRerankModalOpen(false)}>
+                  Close
+                </button>
                 <button
                   className="primary"
                   type="button"
@@ -353,17 +314,9 @@ SKILLS
                 >
                   Run LLM matching
                 </button>
-                <button
-                  className="secondary"
-                  type="button"
-                  onClick={() => setIsRerankModalOpen(false)}
-                >
-                  Close
-                </button>
               </div>
             </div>
-          </div>
-        </div>
+        </AppDialog>
       )}
 
       <button
