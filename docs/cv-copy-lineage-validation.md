@@ -104,3 +104,6 @@ Unrelated saved profiles are compared via a before/after checksum.
 - Pylance diagnostics/syntax tools were unavailable due to MCP catalog timeouts.
   Python syntax is validated separately with the repository interpreter;
   no frontend typecheck script exists.
+- Standards-only review of session commit `0ec5940` against
+  `2f571b1330787dfcafe41594b3db30a68c0e722b`: no meaningful findings.
+  The Spec axis was intentionally replaced by the browser acceptance checks.
