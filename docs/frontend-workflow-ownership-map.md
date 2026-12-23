@@ -361,6 +361,34 @@ switch/new actions remain disabled while changes need saving.
   and PDF rendering used the real local backend. Test routes/cache were removed,
   the sample CV was restored and the two newly created test CVs were deleted.
 
+### My CVs > Applications (issue #46)
+
+`CvEntry.jsx` keeps `Applications.jsx` mounted behind the managed editor, so
+Back restores filters and list position. `workflow/profiles/applications.js`
+projects saved profiles, not drafts or a second application store. Profiles
+without job or application details are excluded. Exact trimmed job URLs group
+CVs; without a URL only explicit duplicate links with matching company, title
+and description group them. Names alone never link records. The most recently
+updated profile supplies the whole row, including cleared fields. This is a
+profile timestamp, not a separate application revision. Edit via Job & AI.
+
+Validation: `cd frontend && npm run test:run && npm run build` passed (81 tests).
+Shared-browser Playwright used a same-origin frame running the live app and API
+to preserve unsaved work in the original tab. Desktop 1285 x 743 and mobile
+360 x 800 / 390 x 844 CSS px:
+
+1. Save 11 synthetic CVs with 10 distinct job URLs. Filter Applied and Dec 11-20
+   2026 inclusive; verify 10 rows and two links on the shared job.
+2. Open a single-CV job, change Applied to Offer under Application details and
+   Save changes. Check GET returns Offer, Applied now counts nine, Offer one.
+3. On each mobile size tap Reset and the native controls (values supplied with
+   Playwright selectOption/fill, not OS picker automation). Scroll down, touch
+   a CV and touch My CVs in the editor. Verify the same filters and list offset
+   (852 / 828 px respectively), no horizontal page overflow and targets at
+   least 44 x 44 px, including the 46 x 44 back button.
+4. Remove the frame, restore emulation and delete only test records. Confirm
+   none remain. Empty/error/no-match cases are covered by the component test.
+
 ### My CVs document-list validation (issue #35)
 
 - Focused regression:

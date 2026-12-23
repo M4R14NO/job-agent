@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Download, PencilLine, Plus, Sparkles, Tag, Trash2, Upload } from "lucide-react";
 import { Button, Progress, Spinner } from "@chakra-ui/react";
 import CvProfileList from "./CvProfileList";
+import Applications from "./Applications";
 import { buildNextVersionedProfileId } from "../workflow/profiles/profileIdUtils";
 import CvIdModal from "./CvIdModal";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
@@ -132,6 +133,12 @@ export default function CvEntry({
   const [newEntryProfileName, setNewEntryProfileName] = useState("");
   const [newEntryError, setNewEntryError] = useState("");
   const [profileBrowserOpen, setProfileBrowserOpen] = useState(isJobMode);
+  const [showApplications, setShowApplications] = useState(false);
+  const openDocument = (profile) => {
+    setTailorProfileId("");
+    if (!isJobMode && activeProfileId === profile.profile_id) setProfileBrowserOpen(false);
+    else onProfileRowSelect(profile);
+  };
   const [tailorProfileId, setTailorProfileId] = useState("");
   const [applicationContextOpen, setApplicationContextOpen] = useState(!applicationContextDefaultCollapsed);
   const [entryCollapsed, setEntryCollapsed] = useState(defaultCollapsed);
@@ -692,17 +699,22 @@ export default function CvEntry({
         {saveState?.hasChanges && (!renderWorkspace || profileBrowserOpen || applicationContextOpen) && <p className="helper">Save your changes before creating a new CV or tailoring a copy.</p>}
         {(!isJobMode || profileBrowserOpen) && (
           <div hidden={!isJobMode && Boolean(activeProfileId) && !profileBrowserOpen}>
+          {!isJobMode && <div className="cv-library-views" role="group" aria-label="My CVs views">
+            <Button variant={showApplications ? "ghost" : "subtle"} aria-pressed={!showApplications}
+              onClick={() => setShowApplications(false)}>Documents</Button>
+            <Button variant={showApplications ? "subtle" : "ghost"} aria-pressed={showApplications}
+              onClick={() => setShowApplications(true)}>Applications</Button>
+          </div>}
+          {!isJobMode && showApplications && <Applications profiles={cvProfiles} loading={profilesLoading}
+            error={profilesError} onRetry={onRetryProfiles} onOpen={openDocument} disabled={busy} />}
+          <div hidden={!isJobMode && showApplications}>
           <CvProfileList
             profiles={profilesWithDraft}
             loading={profilesLoading}
             error={profilesError}
             onRetry={onRetryProfiles}
             activeId={isJobMode ? selectedProfileId : activeProfileId}
-            onOpen={(profile) => {
-              setTailorProfileId("");
-              if (!isJobMode && activeProfileId === profile.profile_id) setProfileBrowserOpen(false);
-              else onProfileRowSelect(profile);
-            }}
+            onOpen={openDocument}
             onDownload={!isJobMode ? onDownloadProfilePdf : undefined}
             onDuplicate={!isJobMode ? onDuplicateProfile : undefined}
             copyDisabled={saveState?.hasChanges}
@@ -716,6 +728,7 @@ export default function CvEntry({
             setSelectedIds={setSelectedProfileIds}
             actions={renderProfileActionsDropdown()}
           />
+          </div>
           </div>
         )}
         {isLoadingProfile && <p role="status">Opening CV...</p>}

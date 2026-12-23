@@ -5,12 +5,7 @@ import { buildNextVersionedProfileId } from "../workflow/profiles/profileIdUtils
 import CvRequirementCheck from "./CvRequirementCheck";
 import CvCoverLetter from "./CvCoverLetter";
 import CvPassageContext from "./CvPassageContext";
-
-const STATUSES = [
-  ["", "Not set"], ["in-prep", "In preparation"], ["applied", "Applied"],
-  ["invited", "Invited"], ["interviewing", "Interviewing"], ["offer", "Offer"],
-  ["rejected", "Rejected"], ["closed", "Closed"]
-];
+import { APPLICATION_STATUSES as STATUSES } from "../workflow/profiles/applications";
 
 export default function CvJobAiPanel({
   profileId, cvData, outputLanguage, profiles = [], applicationContext = {}, onApplicationContextChange,
