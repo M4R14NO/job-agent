@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { PdfPassageHighlight } from "./CvPassageContext";
+import { findPdfPassage } from "../workflow/pdfPassage";
 import { IconButton } from "@chakra-ui/react";
 import { Minus, Plus, MoveHorizontal, Maximize, X, ChevronLeft, ChevronRight } from "lucide-react";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -21,6 +23,48 @@ export default function PdfPreview({ url, zoom: controlledZoom, showZoomControls
   const [pdf, setPdf] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const highlight = useContext(PdfPassageHighlight);
+  const [highlightMessage, setHighlightMessage] = useState("");
+
+  useEffect(() => {
+    setHighlightMessage("");
+    if (!pdf || !highlight || isUpdating || isStale) return;
+    const container = pages.current;
+    let disposed = false;
+    let observer;
+    let markers = [];
+    findPdfPassage(pdf, highlight).then((match) => {
+      if (disposed) return;
+      if (!match) {
+        setHighlightMessage("No unique PDF match for this edit.");
+        return;
+      }
+      const show = () => {
+        const sheet = container.children[match.number - 1];
+        if (!sheet) return;
+        observer?.disconnect();
+        markers = match.boxes.map((box) => {
+          const marker = document.createElement("mark");
+          marker.className = "pdf-passage-highlight";
+          Object.assign(marker.style, box);
+          sheet.append(marker);
+          return marker;
+        });
+        markers[0].scrollIntoView?.({ block: "nearest" });
+        setHighlightMessage(`Edited text highlighted on page ${match.number}.`);
+      };
+      observer = new MutationObserver(show);
+      observer.observe(container, { childList: true });
+      show();
+    }).catch(() => {
+      if (!disposed) setHighlightMessage("Could not locate this edit in the PDF.");
+    });
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      markers.forEach((marker) => marker.remove());
+    };
+  }, [pdf, highlight, isUpdating, isStale]);
 
   const openFullscreen = () => {
     const scroller = pages.current.parentElement;
@@ -128,8 +172,13 @@ export default function PdfPreview({ url, zoom: controlledZoom, showZoomControls
         await renderTask.promise;
         if (current !== generation) return;
         const previous = container.children[number - 1];
-        if (previous) previous.replaceWith(canvas);
-        else container.append(canvas);
+        if (previous) previous.firstElementChild.replaceWith(canvas);
+        else {
+          const sheet = document.createElement("div");
+          sheet.className = "pdf-preview-sheet";
+          sheet.append(canvas);
+          container.append(sheet);
+        }
         setLoading(false);
       }
     }
@@ -214,6 +263,7 @@ export default function PdfPreview({ url, zoom: controlledZoom, showZoomControls
         <div ref={pages} style={{ width: `${zoom}%`, marginInline: "auto" }} />
       </div>
       {pdf && <div className="pdf-page-navigation" role="group" aria-label="PDF pages">
+        {highlightMessage && <span role="status" className="pdf-passage-status">{highlightMessage}</span>}
         <IconButton variant="ghost" aria-label="Previous page" disabled={pageNumber <= 1}
           onClick={() => goToPage(pageNumber - 1)}><ChevronLeft /></IconButton>
         <output aria-live="polite" aria-label="Current PDF page">{pageNumber} / {pdf.numPages}</output>

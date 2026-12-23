@@ -3,7 +3,7 @@ import { Button, IconButton } from "@chakra-ui/react";
 import { ArrowLeft, Check, ChevronDown, Download, FileText, MoreHorizontal, RefreshCw, Save, Minus, Plus, MoveHorizontal } from "lucide-react";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 import "./review-workspace.css";
-import CvPassageContext, { CvPassageStatus } from "./CvPassageContext";
+import CvPassageContext, { CvPassageStatus, PdfPassageHighlight } from "./CvPassageContext";
 
 export default function CvReviewWorkspace({
   profileId,
@@ -44,6 +44,7 @@ export default function CvReviewWorkspace({
   const workspaceRef = useRef(null);
   const dragRef = useRef(null);
   const passageEditor = useRef(null);
+  const [highlight, setHighlight] = useState("");
   const id = useId();
   const resize = (value) => setEditorWidth(Math.min(75, Math.max(25, value)));
   const selectTab = (tab, focus = false) => {
@@ -270,7 +271,7 @@ export default function CvReviewWorkspace({
           <div id={`${id}-job-ai-panel`} className="cv-workspace-tab-panel" role="tabpanel"
             aria-labelledby={`${id}-job-ai-tab`} hidden={editorTab !== "job-ai"}>
             <CvPassageContext.Provider value={passageEditor}>
-              <CvPassageStatus.Provider value={{ saveLabel, previewLabel, revision: saveState?.savedRevision }}>
+              <CvPassageStatus.Provider value={{ saveLabel, previewLabel, revision: saveState?.savedRevision, setHighlight }}>
                 {jobAi}
               </CvPassageStatus.Provider>
             </CvPassageContext.Provider>
@@ -315,7 +316,9 @@ export default function CvReviewWorkspace({
           onLostPointerCapture={() => { dragRef.current = null; }}
         />
         <div id={`${id}-preview`} className="cv-workspace-preview" aria-label="PDF preview">
-          {typeof preview === "function" ? preview({ toolbar, zoom }) : <>{toolbar()}{preview}</>}
+          <PdfPassageHighlight.Provider value={editorTab === "job-ai" && !downloadBlocked ? highlight : ""}>
+            {typeof preview === "function" ? preview({ toolbar, zoom }) : <>{toolbar()}{preview}</>}
+          </PdfPassageHighlight.Provider>
         </div>
       </div>
     </section>

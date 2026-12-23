@@ -30,6 +30,13 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
   const opportunities = result?.requirements.filter((item) => item.status !== "supported") || [];
   const next = opportunities.find((item) => !result.edited.includes(item) && !result.skipped.includes(item));
   const edited = selection && result.edited.includes(selection.item);
+  const highlight = edited && !stale && !syncing ? result.lastEdit.text : "";
+  const setHighlight = status?.setHighlight;
+  useEffect(() => {
+    if (!highlight || !setHighlight) return;
+    setHighlight(highlight);
+    return () => setHighlight("");
+  }, [highlight, setHighlight]);
   const selectionStale = selection && !edited && !isCurrentSource(selection.source);
   const back = () => {
     setSelection(null);

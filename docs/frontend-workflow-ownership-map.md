@@ -218,6 +218,10 @@ Required invariants:
     current draft snapshot and applies only the selected field, preserving entry
     IDs, sibling bullets and job context. It uses regular save/preview boundaries.
 - `frontend/src/components/PdfPreview.jsx`
+  - While a Job fit confirmation is visible, `workflow/pdfPassage.js` locates
+    a unique matching passage in the current PDF.js text runs. Preview-only
+    overlays mark the matching runs, never the exported document. Stale or
+    updating previews suppress highlights; ambiguous matches are not marked.
   - Renders all pages with local PDF.js assets instead of relying on a browser PDF plugin. Each preview URL owns a separate render task, destroyed on replacement.
   - Zoom is relative to the available page width (100% fits). Resizing or zooming redraws the loaded PDF at display density without a new backend request.
   - Workspace zoom is controlled by the shared workspace and survives preview updates; other consumers retain local zoom controls.
