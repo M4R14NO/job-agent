@@ -52,9 +52,13 @@ Required invariants:
     wording again after a save is still an edit and must remain saveable.
 
 ## Shared review workspace and design system
-- `frontend/src/components/CvProfileLineage.jsx`
-  - My CVs uses a native disclosure containing a flat, nearest-origin-first
-    sequence and direct copies, with the existing guarded editor-open callback.
+- `frontend/src/workflow/profiles/groupCvProfiles.js` and `frontend/src/components/CvProfileList.jsx`
+  - My CVs groups related documents once, parent before copies, with bounded
+    indentation, per-document update dates and the guarded editor-open callback.
+    The first sorted match ranks each group. Filtered-out relatives can be
+    hidden and are excluded from bulk selection. Each branch independently
+    toggles its children. Nested lists provide continuous connector lines and
+    hover/keyboard ancestry highlighting via `profile-list.css`.
     Relations come only from saved `parent_profile_id` values and the complete
     accessible profile list, independent of search/status filters. Missing
     origins stop traversal; cycles cannot recurse or grow the layout.
