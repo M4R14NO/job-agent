@@ -683,12 +683,13 @@ def suggest_cv_section(
     _current_user: str = Depends(require_authenticated_user),
 ) -> SectionSuggestionResponse:
     for value, label in ((payload.text, "Section text"), (payload.section, "Section"), (payload.model, "Model")):
-        if not value.strip():
+        if not value.strip() and not (label == "Section text" and payload.experience.strip()):
             raise HTTPException(status_code=400, detail=f"{label} is required")
     try:
         return suggest_section(
             text=payload.text, section=payload.section, model=payload.model,
             lm_timeout=payload.lm_timeout,
+            requirement=payload.requirement, job_quote=payload.job_quote, experience=payload.experience,
         )
     except RuntimeError as exc:
         raise _lmstudio_error_response(str(exc)) from exc

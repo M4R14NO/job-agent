@@ -3,6 +3,7 @@ import { Badge, Button, IconButton } from "@chakra-ui/react";
 import { ArrowLeft, Check, ChevronDown, Download, FileText, MoreHorizontal, RefreshCw, Save, Minus, Plus, MoveHorizontal } from "lucide-react";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 import "./review-workspace.css";
+import CvPassageContext from "./CvPassageContext";
 
 export default function CvReviewWorkspace({
   profileId,
@@ -43,6 +44,7 @@ export default function CvReviewWorkspace({
   const bodyRef = useRef(null);
   const workspaceRef = useRef(null);
   const dragRef = useRef(null);
+  const passageEditor = useRef(null);
   const id = useId();
   const resize = (value) => setEditorWidth(Math.min(75, Math.max(25, value)));
   const selectTab = (tab, focus = false) => {
@@ -248,7 +250,9 @@ export default function CvReviewWorkspace({
           </div>
           <div id={`${id}-content-panel`} className="cv-workspace-tab-panel" role="tabpanel"
             aria-labelledby={`${id}-content-tab`} hidden={editorTab !== "content"}>
-            {typeof children === "function" ? children({ advancedOpen, setAdvancedOpen }) : children}
+            <CvPassageContext.Provider value={passageEditor}>
+              {typeof children === "function" ? children({ advancedOpen, setAdvancedOpen }) : children}
+            </CvPassageContext.Provider>
           </div>
           <div id={`${id}-design-panel`} className="cv-workspace-tab-panel" role="tabpanel"
             aria-labelledby={`${id}-design-tab`} hidden={editorTab !== "design"}>
@@ -256,7 +260,7 @@ export default function CvReviewWorkspace({
           </div>
           <div id={`${id}-job-ai-panel`} className="cv-workspace-tab-panel" role="tabpanel"
             aria-labelledby={`${id}-job-ai-tab`} hidden={editorTab !== "job-ai"}>
-            {jobAi}
+            <CvPassageContext.Provider value={passageEditor}>{jobAi}</CvPassageContext.Provider>
           </div>
         </div>
         <div

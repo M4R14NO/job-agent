@@ -15,6 +15,10 @@ function cvSource(value, path = "") {
 export default function useCvRequirementCheck({ cvData, jobDescription = "", model, lmTimeout }) {
   const cvText = cvSource(cvData).join("\n");
   const snapshot = JSON.stringify([jobDescription, cvText]);
+  const source = useRef({ snapshot, version: 0 });
+  if (source.current.snapshot !== snapshot) {
+    source.current = { snapshot, version: source.current.version + 1 };
+  }
   const request = useRef(0);
   const pending = useRef(false);
   const [result, setResult] = useState(null);
@@ -37,12 +41,13 @@ export default function useCvRequirementCheck({ cvData, jobDescription = "", mod
     const attempt = ++request.current;
     setBusy(true);
     setError("");
+    const version = source.current.version;
     try {
       const data = await checkCvRequirements({
         job_description: jobDescription, cv_text: cvText, model, lm_timeout: lmTimeout
       });
       if (attempt === request.current) {
-        setResult({ ...data, snapshot, cvText, jobDescription });
+        setResult({ ...data, snapshot, version, cvText, jobDescription });
       }
     } catch (failure) {
       if (attempt === request.current) setError(failure.message || "Requirement check failed. Please retry.");
@@ -55,6 +60,6 @@ export default function useCvRequirementCheck({ cvData, jobDescription = "", mod
   };
   return {
     check, busy, error, missing, result,
-    stale: Boolean(result && result.snapshot !== snapshot)
+    stale: Boolean(result && result.version !== source.current.version)
   };
 }

@@ -10,6 +10,26 @@ from app.services import lmstudio_client
 client = TestClient(main.app)
 
 
+@pytest.mark.parametrize("text", ["Built Python APIs.", ""])
+def test_requirement_context_is_not_evidence_but_own_experience_is(monkeypatch, text):
+    monkeypatch.setenv("AUTH_ENABLED", "0")
+    calls = []
+    def completion(**kwargs):
+        calls.append(json.loads(kwargs["messages"][-1]["content"]))
+        return json.dumps({"suggestion": "Built Python APIs with Kubernetes.", "reason": "Uses supplied experience."})
+    monkeypatch.setattr(lmstudio_client, "chat_completion", completion)
+    payload = {
+        "text": text, "section": "Summary", "model": "test-model",
+        "requirement": "Kubernetes", "job_quote": "Operate Kubernetes.",
+    }
+    assert client.post("/cv/suggest-section", json=payload).status_code == (502 if text else 400)
+    response = client.post("/cv/suggest-section", json={**payload, "experience": "Built Python APIs with Kubernetes."})
+    assert response.status_code == 200
+    assert calls[-1]["requirement"] == "Kubernetes"
+    assert calls[-1]["job_quote"] == "Operate Kubernetes."
+    assert calls[-1]["experience"] == "Built Python APIs with Kubernetes."
+
+
 def test_section_suggestion_is_read_only_and_returns_wording_and_reason(monkeypatch):
     monkeypatch.setenv("AUTH_ENABLED", "0")
     monkeypatch.setattr(lmstudio_client, "chat_completion", lambda **kwargs: json.dumps({

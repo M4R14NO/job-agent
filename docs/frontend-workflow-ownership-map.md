@@ -47,6 +47,9 @@ Required invariants:
   - Saves every 20 seconds and on step leave; editing during an in-flight save remains pending.
   - `resetCvDraftState` clears the prior draft payload and save baselines when
     the workflow starts a fresh document.
+  - Once a save baseline exists, compare subsequent drafts against that successful
+    save, not only the editor's original canonical diff. Confirming the original
+    wording again after a save is still an edit and must remain saveable.
 
 ## Shared review workspace and design system
 - `frontend/src/theme.js`
@@ -135,6 +138,18 @@ Required invariants:
   - Native disclosures expose job/CV quotations and source lines in single
     responsive blocks, with a touch-accessible Back to requirements action.
     Missing job description, CV content or model is named before a request.
+  - Review wording opens a single targeted-passage view in Job & AI without
+    generating anything. The original requirement, evidence and list position
+    remain mounted. Reject/Back restore the same requirement and scroll offset.
+    Source edits, including change-and-undo, invalidate navigation/proposals.
+  - `frontend/src/workflow/cvPassages.js` resolves verified Unicode-code-point
+    evidence offsets to one complete editable canonical field, including multiline
+    fields. Missing/cross-field/ambiguous references require manual passage
+    selection; missing evidence also requires the user's own experience.
+  - `frontend/src/components/CvPassageContext.js` connects the shared workspace's
+    Job & AI panel to its mounted Content editor. The editor validates the whole
+    current draft snapshot and applies only the selected field, preserving entry
+    IDs, sibling bullets and job context. It uses regular save/preview boundaries.
 - `frontend/src/components/PdfPreview.jsx`
   - Renders all pages with local PDF.js assets instead of relying on a browser PDF plugin. Each preview URL owns a separate render task, destroyed on replacement.
   - Zoom is relative to the available page width (100% fits). Resizing or zooming redraws the loaded PDF at display density without a new backend request.

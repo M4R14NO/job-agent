@@ -164,7 +164,8 @@ export default function useCreateCvWorkflowController({
 
   const autosaveProfile = useCallback(async () => {
     if ((!isCreateWorkflowMode && !isManagingProfiles) || isCvIdModalOpen || isSavingCvId) return false;
-    if (!isManagingProfiles && !cvDraftState?.isDirty && !buildApplicationContextDiff().hasChanges) return false;
+    if (!isManagingProfiles && !lastAutosaveSnapshotRef.current
+      && !cvDraftState?.isDirty && !buildApplicationContextDiff().hasChanges) return false;
 
     const payload = buildAutosavePayload();
     if (!payload || !payload.profile_id) return false;
@@ -311,6 +312,7 @@ export default function useCreateCvWorkflowController({
   useEffect(() => {
     if (!cvDraftState?.payload) return;
     if (isManagingProfiles) return;
+    if (lastAutosaveSnapshotRef.current) return;
     if (cvDraftState.isDirty || buildApplicationContextDiff().hasChanges) return;
 
     const snapshotPayload = buildAutosavePayload();
@@ -373,7 +375,7 @@ export default function useCreateCvWorkflowController({
   const hasChanges = Boolean(currentPayload) && (isManagingProfiles
     ? hasBaseline && currentSnapshot !== managedBaseline.snapshot
     : currentSnapshot !== lastAutosaveSnapshotRef.current
-      && (Boolean(cvDraftState?.isDirty) || buildApplicationContextDiff().hasChanges));
+      && (Boolean(lastAutosaveSnapshotRef.current) || Boolean(cvDraftState?.isDirty) || buildApplicationContextDiff().hasChanges));
   const activeAttempt = saveAttempt.profileId === currentProfileId ? saveAttempt : null;
   const saveState = {
     status: activeAttempt?.status === "saving" ? "saving"

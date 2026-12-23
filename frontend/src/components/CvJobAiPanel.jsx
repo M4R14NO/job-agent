@@ -1,8 +1,9 @@
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 import { Button } from "@chakra-ui/react";
 import { BriefcaseBusiness, CalendarDays, ChevronDown, FileText, Settings2, Sparkles } from "lucide-react";
 import { buildNextVersionedProfileId } from "../workflow/profiles/profileIdUtils";
 import CvRequirementCheck from "./CvRequirementCheck";
+import CvPassageContext from "./CvPassageContext";
 
 const STATUSES = [
   ["", "Not set"], ["in-prep", "In preparation"], ["applied", "Applied"],
@@ -13,8 +14,9 @@ const STATUSES = [
 export default function CvJobAiPanel({
   profileId, cvData, profiles = [], applicationContext = {}, onApplicationContextChange,
   resumeText = "", onResumeTextChange, selectedModel, lmTimeout, onLmTimeoutChange,
-  saveState, onCreateTailoredCopy, onAdapt, adaptationDisabled, busy, error
+  saveState, onCreateTailoredCopy, onAdapt, adaptationDisabled, busy, error, onPassageAccept
 }) {
+  const passageEditor = useContext(CvPassageContext);
   const id = useId();
   const [adding, setAdding] = useState(false);
   const [selecting, setSelecting] = useState(false);
@@ -91,7 +93,8 @@ export default function CvJobAiPanel({
         </label>
       </details>
     </section>
-    <CvRequirementCheck cvData={cvData} jobDescription={context.job_description || ""}
+    <CvRequirementCheck key={profileId} documentId={profileId} cvData={cvData} jobDescription={context.job_description || ""}
+      onPassageAccept={onPassageAccept || (passageEditor ? (...args) => passageEditor.current?.accept(...args) ?? false : undefined)}
       model={selectedModel} lmTimeout={lmTimeout} />
     <section aria-label="AI tailoring">
       <h2><Sparkles size={18} aria-hidden="true" />AI tailoring</h2>

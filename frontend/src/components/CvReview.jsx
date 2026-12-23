@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Progress, Spinner } from "@chakra-ui/react";
 import {
   Check,
@@ -24,6 +24,8 @@ import { useCvReviewOverwriteDialogController } from "../hooks/useCvDialogsContr
 import OverwriteConfirmationModal from "./OverwriteConfirmationModal";
 import CvSectionControls from "./CvSectionControls";
 import CvSectionSuggestion from "./CvSectionSuggestion";
+import CvPassageContext from "./CvPassageContext";
+import { cvPassages, replaceCvPassage } from "../workflow/cvPassages";
 
 const DEFAULT_SECTION_ORDER = [
   "summary",
@@ -948,6 +950,22 @@ export default function CvReview({
   latestPreviewHashRef.current = buildPreviewHash();
 
   const draftProfileId = profileId.trim() || loadedProfileId || canonical?.profile_id || "default";
+  const passageEditor = useContext(CvPassageContext);
+  useEffect(() => {
+    if (!passageEditor) return;
+    const api = {
+      accept: (passage, text, snapshot) => {
+        if (readOnly || JSON.stringify(formData) !== JSON.stringify(snapshot)
+          || !cvPassages(formData).some((item) => item.sourcePath === passage.sourcePath && item.text === passage.text)) return false;
+        scheduleNextPreview({ immediate: false });
+        setPreviewPayload(null);
+        setFormData(replaceCvPassage(formData, passage.path, text));
+        return true;
+      }
+    };
+    passageEditor.current = api;
+    return () => { if (passageEditor.current === api) passageEditor.current = null; };
+  }, [passageEditor, formData, readOnly]);
   const draftPayload = {
     schema_version: schemaVersion,
     profile_id: draftProfileId,

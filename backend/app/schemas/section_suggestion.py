@@ -6,6 +6,9 @@ class SectionSuggestionRequest(BaseModel):
     section: str = Field(max_length=200)
     model: str
     lm_timeout: float | None = Field(default=None, gt=0, le=1800)
+    requirement: str = Field(default="", max_length=2000)
+    job_quote: str = Field(default="", max_length=10000)
+    experience: str = Field(default="", max_length=20000)
 
 
 class SectionSuggestionResponse(BaseModel):
