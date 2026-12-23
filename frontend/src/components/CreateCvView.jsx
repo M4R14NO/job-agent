@@ -53,6 +53,7 @@ export default function CreateCvView({ viewModel }) {
     onProfileRowSelect,
     onDeleteProfiles,
     onDuplicateProfile,
+    onApplicationStatus,
     onDownloadProfilePdf,
     onRetryProfiles,
     onExportProfiles,
@@ -212,6 +213,7 @@ export default function CreateCvView({ viewModel }) {
               onProfileRowSelect={onProfileRowSelect}
               onDeleteProfiles={onDeleteProfiles}
               onDuplicateProfile={onDuplicateProfile}
+              onApplicationStatus={onApplicationStatus}
               onDownloadProfilePdf={onDownloadProfilePdf}
               onRetryProfiles={onRetryProfiles}
               onStartNewCv={onStartNewCv}

@@ -10,6 +10,7 @@ import {
   contextSnapshotFromProfile
 } from "../workflow/profiles/profileContextUtils";
 import {
+  buildApplicationStatusPayload,
   buildCreateNewEntryPayload,
   buildJobEditDraftPayload,
   buildLineageFields,
@@ -35,6 +36,7 @@ export default function useProfileWorkflowController(options = {}) {
 
   const {
     selectedProfileId,
+    activeProfileId,
     newProfileId,
     isDraftProfileActive,
     cvProfiles,
@@ -94,6 +96,27 @@ export default function useProfileWorkflowController(options = {}) {
   const [isCreatingProfileEntry, setIsCreatingProfileEntry] = useState(false);
   const [cvRemapElapsedMs, setCvRemapElapsedMs] = useState(0);
   const cvRemapTimerRef = useRef(null);
+  const editor = useRef(null);
+  editor.current = { activeProfileId, hasProfileChanges };
+
+  const handleApplicationStatus = async (profile, status) => {
+    const id = profile.profile_id;
+    if (activeProfileId === id && hasProfileChanges) {
+      throw new Error("Save your editor changes before changing this status.");
+    }
+    setIsLoadingProfile(true);
+    try {
+      const saved = await saveCvProfile(id, buildApplicationStatusPayload(profile, status));
+      upsertCvProfileInList(saved);
+      if (editor.current.activeProfileId === id && !editor.current.hasProfileChanges) {
+        setApplicationContext(contextFromProfile(saved));
+        setLoadedProfileSnapshot(contextSnapshotFromProfile(saved));
+        setCvReview(prev => ({ ...prev, canonical: saved }));
+      }
+    } finally {
+      setIsLoadingProfile(false);
+    }
+  };
 
   useEffect(() => {
     if (!isRemappingProfileCvText) {
@@ -616,6 +639,7 @@ export default function useProfileWorkflowController(options = {}) {
     cvRemapElapsedMs,
     loadProfileIntoEditor,
     handleProfileRowSelect,
+    handleApplicationStatus,
     handleUpdateApplicationProfileData,
     handleRemapProfileCvText,
     handleCreateNewEntry,

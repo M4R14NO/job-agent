@@ -5,6 +5,12 @@ export const APPLICATION_STATUSES = [
 ];
 
 const text = (value) => value?.trim() || "";
+const labels = new Map(APPLICATION_STATUSES);
+export const statusLabel = (value) => labels.get(text(value)) || (value === "base" ? "Not set" : value);
+export const profileStatus = (profile) => {
+  const value = text(profile.application_status);
+  return value === "base" ? "" : value;
+};
 const context = (profile) => [profile.company, profile.job_title, profile.job_description].map(text);
 
 function applicationKey(profile, byId) {
@@ -36,11 +42,10 @@ export function groupApplications(profiles) {
   return Array.from(groups, ([key, documents]) => {
     documents.sort((a, b) => timestamp(b) - timestamp(a));
     const latest = documents[0];
-    const status = text(latest.application_status);
     const date = text(latest.application_date);
     return {
       key, profiles: documents, company: text(latest.company), title: text(latest.job_title),
-      status: status === "base" ? "" : status,
+      status: profileStatus(latest),
       date: /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(Date.parse(date))
         && new Date(date).toISOString().startsWith(date) ? date : ""
     };

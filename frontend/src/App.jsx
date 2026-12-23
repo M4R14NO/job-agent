@@ -661,6 +661,7 @@ export default function App() {
     cvRemapElapsedMs,
     loadProfileIntoEditor,
     handleProfileRowSelect,
+    handleApplicationStatus,
     handleUpdateApplicationProfileData,
     handleRemapProfileCvText,
     handleCreateNewEntry,
@@ -672,6 +673,7 @@ export default function App() {
     },
     profileState: {
       hasProfileChanges: Boolean(cvReview && saveState.hasChanges),
+      activeProfileId: isManagingProfiles ? cvReview?.canonical?.profile_id : null,
       selectedProfileId,
       newProfileId,
       isDraftProfileActive,
@@ -1021,6 +1023,7 @@ export default function App() {
     selectedProfileId,
     onSelectedProfileIdChange: setSelectedProfileId,
     onProfileRowSelect: handleProfileRowSelect,
+    onApplicationStatus: handleApplicationStatus,
     onDeleteProfiles: handleDeleteProfiles,
     onDuplicateProfile: handleDuplicateProfile,
     onDownloadProfilePdf: handleDownloadProfilePdf,

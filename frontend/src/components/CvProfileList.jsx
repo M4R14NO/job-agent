@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, FileText, Minus, MoreHorizontal, Plus, Searc
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 import CvDesignThumbnail from "./CvDesignThumbnail";
 import { groupCvProfiles } from "../workflow/profiles/groupCvProfiles";
+import { statusLabel } from "../workflow/profiles/applications";
 import "./profile-list.css";
 
 const formatDateTime = (value) => {
@@ -72,7 +73,8 @@ export default function CvProfileList({
   const [showRelated, setShowRelated] = useState(true);
   const [collapsed, setCollapsed] = useState(new Set());
   const listId = useId();
-  const statuses = [...new Set(profiles.map((profile) => profile.application_status || "base"))].sort();
+  const statuses = new Set(profiles.map((profile) => profile.application_status || "base"));
+  if (status) statuses.add(status);
   const sorted = useMemo(() => [...profiles]
     .sort((a, b) => {
       if (sort === "updated") {
@@ -119,7 +121,7 @@ export default function CvProfileList({
         </select>
         <select aria-label="Filter CVs by status" value={status} onChange={(event) => { setStatus(event.target.value); setCollapsed(new Set()); }}>
           <option value="">All CVs</option>
-          {statuses.map((value) => <option key={value} value={value}>{value === "base" ? "No status" : value}</option>)}
+          {[...statuses].sort().map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
         </select>
         {actions}
       </div>
@@ -206,7 +208,7 @@ export default function CvProfileList({
                   </span>
                   <small>Design preview{context && " · Outside results"}</small>
                 </span>
-                {profile.application_status && profile.application_status !== "base" && <Badge>{profile.application_status}</Badge>}
+                {profile.application_status && profile.application_status !== "base" && <Badge>{statusLabel(profile.application_status)}</Badge>}
                 {source && <span className={depth ? "cv-library-source" : "cv-library-origin"}>Copy of {source.profile_id}</span>}
                 {hasCopies && <Badge className="cv-library-relation">
                   {!source && "Starting CV · "}{copies.length} {copies.length === 1 ? "copy" : "copies"}
