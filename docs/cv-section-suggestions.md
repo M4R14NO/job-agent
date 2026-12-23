@@ -26,6 +26,8 @@ When Job fit supplies `output_language`, the suggestion and reason are translate
 instead of enforcing the input vocabulary. A second model call checks language
 and factual support against just the passage and notes. Unsupported numbers and
 unverified responses are rejected. This is not a substitute for human review.
+Guided regeneration passes `previous_suggestion` for phrasing variety only,
+never as evidence. Skills use a single label; bullets use action-led wording.
 
 Original, proposed text and reason remain separate until Accept or Confirm edited
 text. Reject and cancellation do not change the draft. Confirmation uses the

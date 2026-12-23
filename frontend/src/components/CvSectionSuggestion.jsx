@@ -53,7 +53,7 @@ export default function CvSectionSuggestion(props) {
           {stale && <p role="alert">Suggestion out of date. This passage changed. Reject or request a new suggestion.</p>}
           {invalidSkill && <p role="alert">Edit the suggestion to a single skill without commas or line breaks.</p>}
           {unchanged && <p role="status">No wording change. Edit the text or discard this suggestion.</p>}
-          <div className="cv-suggestion-actions">
+          <fieldset className="cv-suggestion-actions" disabled={busy}>
             <button type="button" className="primary" onClick={accept}
               disabled={stale || invalidSkill || unchanged || (editing && !editedText.trim())}>
               {placement ? (placement.kind ? "Add to CV" : "Replace text") : editing ? "Confirm edited text" : "Accept"}
@@ -66,7 +66,7 @@ export default function CvSectionSuggestion(props) {
             </>}
             <button type="button" className="secondary" onClick={() => { reject(); props.onReject?.(); }}>{placement ? "Discard" : "Reject"}</button>
             {stale && <button type="button" className="llm-action-button" onClick={request}>Retry suggestion</button>}
-          </div>
+          </fieldset>
         </div>
       )}
       {busy && <button type="button" className="secondary" onClick={reject}>Cancel suggestion</button>}

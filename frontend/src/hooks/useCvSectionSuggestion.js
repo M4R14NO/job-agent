@@ -40,10 +40,9 @@ export default function useCvSectionSuggestion({ documentId, section, text, mode
     pending.current = true;
     setBusy(true);
     setError("");
-    setReview(null);
-    setEditing(false);
     try {
       const result = await suggestCvSection({ text, section, model, lm_timeout: lmTimeout,
+        ...(requirement && review && !stale ? { previous_suggestion: review.suggestion } : {}),
         ...(requirement ? { requirement, job_quote: jobQuote, experience: experience || "", output_language: outputLanguage } : {}) });
       if (id !== attempt.current) return;
       if (snapshot.version !== current.current.version) {
@@ -51,6 +50,7 @@ export default function useCvSectionSuggestion({ documentId, section, text, mode
         return;
       }
       setReview({ ...result, original: text, version: snapshot.version });
+      setEditing(false);
       setEditedText(result.suggestion);
     } catch (failure) {
       if (id === attempt.current) {

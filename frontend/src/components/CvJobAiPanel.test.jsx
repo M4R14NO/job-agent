@@ -136,6 +136,8 @@ it.each([
   expect(api.suggestCvSection).toHaveBeenCalledWith(expect.objectContaining({
     text, requirement: "Python", job_quote: "Use Python for APIs.", output_language: "english",
   }));
+  await click("Regenerate");
+  expect(api.suggestCvSection.mock.lastCall[0].previous_suggestion).toBe("Built APIs with Python.");
   await click("Replace text");
   expect(onPassageAccept).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ path: ["summary"], text }),

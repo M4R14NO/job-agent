@@ -59,6 +59,7 @@ def _verify_translation(source: str, result: SectionSuggestionResponse, language
                 "Return only JSON: {\"supported\":true,\"correct_language\":true}. "
                 "Set supported false if any claim is not entailed by the source, including new tools, "
                 "employers, achievements, seniority, stronger responsibility or changed negation. "
+                "Do not infer legal ownership or licensing from use of personal or custom data. "
                 "Allow idiomatic translations. Set correct_language false unless suggestion and reason "
                 f"are in {language}, allowing proper names and technical terms."
             )},
@@ -78,12 +79,20 @@ def _verify_translation(source: str, result: SectionSuggestionResponse, language
 
 def suggest_section(
     *, text: str, section: str, model: str, lm_timeout: float | None,
-    requirement: str = "", job_quote: str = "", experience: str = "", output_language: str | None = None
+    requirement: str = "", job_quote: str = "", experience: str = "", output_language: str | None = None,
+    previous_suggestion: str = "",
 ) -> SectionSuggestionResponse:
     source = f"{text}\n{experience}" if experience.strip() else text
     language = output_language if requirement.strip() else None
     wording = (
-        f"Translate the passage and relevant personal experience into {language}. "
+        f"Turn the passage and relevant personal notes into polished, idiomatic CV text in {language}. "
+        "Use precise professional terminology, not literal translations or first-person filler. "
+        "Use the least assumptive translation. Own datasets means custom datasets, not proprietary data. "
+        "For a bullet, lead with a concrete action and omit bullet markers. For a skill, return "
+        "one concise skill name only. For a paragraph, integrate the facts without losing existing ones. "
+        "Explain relevance to the requirement without implying unsupported expertise. "
+        "When previous_suggestion is present, put a DIFFERENT formulation in suggestion, "
+        "not in reason. Never copy previous_suggestion or treat it as evidence. "
         f"Write both the suggestion and reason in {language}. Preserve facts and negations. "
     ) if language else (
         "Use only content words already present in the passage; grammatical connecting "
@@ -94,7 +103,10 @@ def suggest_section(
         lmstudio_client.chat_completion,
         model=model,
         timeout=lm_timeout,
-        temperature=0,
+        temperature=0.45 if language and previous_suggestion else 0,
+        response_format={"type": "json_schema", "json_schema": {
+            "name": "section_suggestion", "schema": SectionSuggestionResponse.model_json_schema(),
+        }} if language else None,
         max_tokens=4000,
         messages=[
             {"role": "system", "content": (
@@ -111,6 +123,7 @@ def suggest_section(
             {"role": "user", "content": json.dumps({
                 "section": section, "passage": text,
                 "requirement": requirement, "job_quote": job_quote, "experience": experience,
+                **({"previous_suggestion": previous_suggestion} if language and previous_suggestion else {}),
                 **({} if language else {"allowed_words": sorted(set(_WORD_PATTERN.findall(source.casefold())) | _CONNECTORS)}),
             }, ensure_ascii=False)},
         ],
@@ -124,6 +137,8 @@ def suggest_section(
     except (ValidationError, ValueError, IndexError) as exc:
         raise ValueError("The model returned an invalid suggestion. Please retry.") from exc
     if language:
+        if result.suggestion.strip() == previous_suggestion.strip():
+            raise ValueError("The model repeated the previous wording. Please retry or edit the suggestion.")
         _verify_translation(source, result, language, model, lm_timeout)
     else:
         _check_source_words(source, result.suggestion)
