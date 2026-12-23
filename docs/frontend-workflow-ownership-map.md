@@ -197,8 +197,9 @@ Required invariants:
     Missing job description, CV content or model is named before a request.
   - Add experience / Improve wording opens `CvRequirementGuide` in Job & AI.
     Experience notes are mandatory without evidence or for a new entry.
-    Placement suggests verified evidence or a new bullet at a named employer
-    (otherwise the first role). Only Generate suggestion requests wording.
+    Placement suggests verified evidence or a new bullet for a named employer
+    or uniquely matching role (at least two shared terms). Ambiguous matches
+    require explicit selection. Only Generate suggestion requests wording.
     Review supports editing, regenerating, discarding and explicit confirmation.
     Discard/Back restore the original requirement. Skip is reversible.
   - `useCvRequirementCheck` tracks edited/skipped items until a successful

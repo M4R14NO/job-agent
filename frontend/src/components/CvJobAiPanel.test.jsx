@@ -190,6 +190,7 @@ it("rewrites only verified text, then appends a bullet without rechecking or ove
   await click("Next requirement");
   await enterNotes("Deployed Kubernetes.");
   await click("Find best placement");
+  await act(async () => host.querySelector(".cv-guide-options button").click());
   api.suggestCvSection.mockResolvedValue({ suggestion: "Deployed Kubernetes.", reason: "Uses notes." });
   await click("Generate suggestion");
   expect(latest).toEqual(afterRewrite);
