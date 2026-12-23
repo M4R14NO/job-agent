@@ -15,6 +15,17 @@ const render = (element) => renderToStaticMarkup(<ChakraProvider value={system}>
 const workspace = (props) => render(<CvReviewWorkspace profileId="example-cv" onSave={() => {}} {...props} />);
 
 describe("shared review workspace", () => {
+  it("offers explicit suggestions for editable summary and highlight passages in the shared content editor", () => {
+    const markup = render(<CvReview workspaceMode templateId="awesomecv" model="test-model" canonical={{
+      profile_id: "suggestion-cv",
+      data: { summary: "Software engineer.", experience: [{
+        title: "Engineer", bullets: [{ text: "Built reliable APIs." }]
+      }] }
+    }} />);
+    expect(markup).toContain('aria-label="AI suggestion · Summary"');
+    expect(markup).toContain('aria-label="AI suggestion · Experience · Role 1"');
+    expect(markup).toContain("Suggest wording");
+  });
   it("shows named template previews and non-color-only palette selection", () => {
     const markup = render(<CvDesignControls templateId="hipstercv" themeColor="#27745a"
       onTemplateIdChange={() => {}} onThemeColorChange={() => {}} />);

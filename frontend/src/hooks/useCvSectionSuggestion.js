@@ -1,0 +1,71 @@
+import { useEffect, useRef, useState } from "react";
+import { suggestCvSection } from "../api/llm";
+
+export default function useCvSectionSuggestion({ documentId, section, text, model, lmTimeout, onAccept }) {
+  const current = useRef({ documentId, text, version: 0 });
+  if (current.current.documentId !== documentId || current.current.text !== text) {
+    current.current = { documentId, text, version: current.current.version + 1 };
+  }
+  const attempt = useRef(0);
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [review, setReview] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [editedText, setEditedText] = useState("");
+
+  const reject = () => {
+    attempt.current += 1;
+    pending.current = false;
+    setBusy(false);
+    setReview(null);
+    setEditing(false);
+    setError("");
+  };
+  useEffect(() => {
+    reject();
+    return () => { attempt.current += 1; };
+  }, [documentId]);
+
+  const stale = Boolean(review && review.version !== current.current.version);
+  const request = async () => {
+    if (pending.current) return;
+    if (!model || !text.trim()) {
+      setError(!model ? "An AI model is required. Check backend configuration." : "Add section text first.");
+      return;
+    }
+    const snapshot = { ...current.current };
+    const id = ++attempt.current;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    setReview(null);
+    setEditing(false);
+    try {
+      const result = await suggestCvSection({ text, section, model, lm_timeout: lmTimeout });
+      if (id !== attempt.current) return;
+      if (snapshot.version !== current.current.version) {
+        setError("The section changed while the suggestion was loading. Please retry.");
+        return;
+      }
+      setReview({ ...result, original: text, version: snapshot.version });
+      setEditedText(result.suggestion);
+    } catch (failure) {
+      if (id === attempt.current) {
+        setError(failure instanceof Error ? failure.message : "Section suggestion failed. Please retry.");
+      }
+    } finally {
+      if (id === attempt.current) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+  };
+  const accept = () => {
+    const confirmed = editing ? editedText : review?.suggestion;
+    if (!review || review.version !== current.current.version || !confirmed?.trim()) return;
+    onAccept(confirmed);
+    reject();
+  };
+  return { request, reject, accept, busy, error, review, stale, editing, setEditing, editedText, setEditedText };
+}

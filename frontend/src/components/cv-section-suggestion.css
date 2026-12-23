@@ -1,0 +1,38 @@
+.cv-section-suggestion {
+  min-width: 0;
+  margin-top: 12px;
+  color: var(--chakra-colors-workspace-ink);
+}
+
+.cv-section-suggestion button,
+.cv-section-suggestion summary {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.cv-suggestion-review {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--chakra-colors-workspace-border);
+  border-radius: var(--chakra-radii-lg);
+  background: var(--chakra-colors-workspace-subtle);
+  overflow-wrap: anywhere;
+}
+
+.cv-suggestion-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cv-suggestion-comparison > div { min-width: 0; }
+.cv-suggestion-review p { margin: 0; white-space: pre-wrap; }
+.cv-suggestion-review h4 { margin: 0 0 8px; }
+.cv-suggestion-review textarea { width: 100%; min-height: 180px; font-size: 16px; }
+.cv-suggestion-review summary { cursor: pointer; }
+.cv-suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 960px) {
+  .cv-suggestion-comparison { grid-template-columns: minmax(0, 1fr); }
+}

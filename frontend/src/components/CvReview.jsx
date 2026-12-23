@@ -23,6 +23,7 @@ import {
 import { useCvReviewOverwriteDialogController } from "../hooks/useCvDialogsController";
 import OverwriteConfirmationModal from "./OverwriteConfirmationModal";
 import CvSectionControls from "./CvSectionControls";
+import CvSectionSuggestion from "./CvSectionSuggestion";
 
 const DEFAULT_SECTION_ORDER = [
   "summary",
@@ -1918,6 +1919,17 @@ export default function CvReview({
     }
   };
 
+  const renderSuggestion = (section, text, onAccept, passageId = section) => readOnly ? null : (
+    <CvSectionSuggestion documentId={`${resolvedInitialProfileId}/${passageId}`}
+      section={section} text={text} model={model} lmTimeout={lmTimeout} onAccept={onAccept} />
+  );
+
+  const renderPreviewDetailsSuggestion = (section, index, entry, label) => renderSuggestion(
+    label, (entry.details || []).join("\n"),
+    (text) => updatePreviewListItem(section, index, { details: text.split("\n") }),
+    `${section}/${index}/${entry.id || [entry.title, entry.role, entry.organization, entry.period].join("/")}`
+  );
+
   const renderPreviewEditorSection = (key) => {
     if (!previewPayload) {
       return <p className="helper">Generate the mapped preview before editing.</p>;
@@ -1926,10 +1938,13 @@ export default function CvReview({
     switch (key) {
       case "summary":
         return (
+          <>
           <textarea
             value={previewPayload.summary || ""}
             onChange={(event) => updatePreviewField("summary", event.target.value)}
           />
+          {renderSuggestion("Summary", previewPayload.summary || "", (text) => updatePreviewField("summary", text))}
+          </>
         );
       case "skills":
         return (
@@ -2093,6 +2108,7 @@ export default function CvReview({
                     updatePreviewListItem("experience", idx, { details: event.target.value.split("\n") })
                   }
                 />
+                {renderPreviewDetailsSuggestion("experience", idx, entry, `Experience · Role ${idx + 1}`)}
               </div>
             ))}
             <button
@@ -2155,6 +2171,7 @@ export default function CvReview({
                     updatePreviewListItem("volunteer", idx, { details: event.target.value.split("\n") })
                   }
                 />
+                {renderPreviewDetailsSuggestion("volunteer", idx, entry, `Volunteer · Role ${idx + 1}`)}
               </div>
             ))}
             <button
@@ -2327,6 +2344,7 @@ export default function CvReview({
                     updatePreviewListItem("writings", idx, { details: event.target.value.split("\n") })
                   }
                 />
+                {renderPreviewDetailsSuggestion("writings", idx, writing, `Publications · Entry ${idx + 1}`)}
               </div>
             ))}
             <button
@@ -2389,6 +2407,7 @@ export default function CvReview({
                     updatePreviewListItem("education", idx, { details: event.target.value.split("\n") })
                   }
                 />
+                {renderPreviewDetailsSuggestion("education", idx, entry, `Education · Entry ${idx + 1}`)}
               </div>
             ))}
             <button
@@ -2697,11 +2716,14 @@ export default function CvReview({
       isEnabled,
       helper: isEnabled ? null : "Section disabled. Enable to edit.",
       content: isEnabled ? (
+        <>
         <textarea
           value={formData.summary}
           onChange={(e) => updateField("summary", e.target.value)}
           placeholder="Short professional summary"
         />
+        {renderSuggestion("Summary", formData.summary, (text) => updateField("summary", text))}
+        </>
       ) : (
         <p className="helper">Enable this section to edit the content.</p>
       )
@@ -2770,6 +2792,8 @@ export default function CvReview({
                 value={bulletsToText(entry.bullets)}
                 onChange={(e) => updateListItem("experience", index, { bullets: textToBullets(e.target.value, "exp_bullet") })}
               />
+              {renderSuggestion(`Experience · Role ${index + 1}`, bulletsToText(entry.bullets),
+                (text) => updateListItem("experience", index, { bullets: textToBullets(text, "exp_bullet") }), entry.id)}
             </div>
           ))}
         </>
@@ -2841,6 +2865,8 @@ export default function CvReview({
                 value={bulletsToText(entry.bullets)}
                 onChange={(e) => updateListItem("education", index, { bullets: textToBullets(e.target.value, "edu_bullet") })}
               />
+              {renderSuggestion(`Education · Entry ${index + 1}`, bulletsToText(entry.bullets),
+                (text) => updateListItem("education", index, { bullets: textToBullets(text, "edu_bullet") }), entry.id)}
             </div>
           ))}
         </>
@@ -2970,6 +2996,8 @@ export default function CvReview({
                 value={bulletsToText(entry.bullets)}
                 onChange={(e) => updateListItem("volunteer", index, { bullets: textToBullets(e.target.value, "vol_bullet") })}
               />
+              {renderSuggestion(`Volunteer · Role ${index + 1}`, bulletsToText(entry.bullets),
+                (text) => updateListItem("volunteer", index, { bullets: textToBullets(text, "vol_bullet") }), entry.id)}
             </div>
           ))}
         </>
@@ -3230,6 +3258,8 @@ export default function CvReview({
               </div>
               <label className="label">Notes</label>
               <textarea value={entry.notes} onChange={(e) => updateListItem("publications", index, { notes: e.target.value })} />
+              {renderSuggestion(`Publications · Entry ${index + 1}`, entry.notes,
+                (text) => updateListItem("publications", index, { notes: text }), entry.id)}
             </div>
           ))}
         </>
