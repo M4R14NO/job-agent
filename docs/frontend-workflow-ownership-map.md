@@ -138,6 +138,34 @@ Required invariants:
     name. It cannot overwrite the source. Branch-review delegates its exact
     `Adapt CV to new job` action to the shared wizard; opening or switching tabs
     never runs adaptation.
+- `frontend/src/components/CvCoverLetter.jsx`
+  - Job & AI opens the same modal editor in My CVs, standalone Create and W1
+    create/branch-review. It uses the active editable CV fields (not the original
+    resume), target job and current output language. Opening only loads a draft.
+  - `POST /cover-letter` generates and checks the result against the CV in a
+    second model call without the job description. The server checks the returned
+    quotes literally; semantic support is model-assessed, not a factual guarantee.
+    Cancellation ignores late results; it need not stop inference on the provider.
+  - Authenticated `POST /cover-letter/draft` reads and `PUT /cover-letter/draft`
+    saves plain text separately in `<profile-store-stem>.letters.sqlite3` beside
+    the profile store. Include it in backups. One draft per user, saved CV ID and
+    job URL (without URL: trimmed title, company and description). Changing language
+    only affects the next generation. Deleting a CV removes its drafts; CV copies,
+    exports, PDF rendering and autosave do not include letters.
+  - Validation (#45): run `cd frontend && npm run test:run && npm run build`
+    and `cd backend && ../.venv/bin/python -m pytest` from the repository root.
+    In My CVs open a synthetic saved CV, Job & AI, Open cover letter. Generate,
+    edit, save and reopen; compare profile JSON and rendered PDF canvas before/after.
+    Switch jobs, save a different letter, return and verify the first. Decline
+    regeneration, cancel a request and simulate HTTP 502: keep the prior text.
+  - Shared browser: real generation and verification with local Gemma 4 (only
+    `/models` default selection supplied once because the server returned 503).
+    Standalone and W1 review checks mounted the real views with a prepared CV.
+    At 360 x 800 and 390 x 844 CSS px, tap the editor, reduce height to 410 px
+    to simulate keyboard space, enter multiple paragraphs, rotate and return,
+    tap Save draft and Back, reopen. Text persisted, document width matched
+    viewport width and controls were at least 44 x 44 px. Repeat on hardware
+    with a native keyboard to verify OS-specific viewport behavior.
 - `frontend/src/components/CvRequirementCheck.jsx` and
   `frontend/src/hooks/useCvRequirementCheck.js`
   - Shared, on-demand Job fit check in all three workspace paths. Uses the

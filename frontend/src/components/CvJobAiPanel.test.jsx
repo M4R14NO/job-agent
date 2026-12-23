@@ -10,10 +10,12 @@ import CvReviewWorkspace from "./CvReviewWorkspace";
 import CvReview from "./CvReview";
 
 vi.mock("../api/llm", () => ({
+  generateCoverLetter: vi.fn(), loadCoverLetter: vi.fn(), saveCoverLetter: vi.fn(),
   checkCvRequirements: vi.fn(), suggestCvSection: vi.fn(), previewCvMapping: vi.fn(),
 }));
 let host, root;
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
   document.body.append(host);
@@ -35,6 +37,61 @@ const click = async (label) => act(async () => {
   const button = [...host.querySelectorAll("button")].find((item) => item.textContent === label);
   expect(button).toBeDefined();
   button.click();
+});
+
+it("edits and saves a separate letter from the active CV and reopens it for the same job", async () => {
+  api.loadCoverLetter.mockResolvedValueOnce("").mockResolvedValueOnce("Second").mockResolvedValueOnce("My\n\nletter");
+  api.generateCoverLetter.mockResolvedValue("Generated");
+  const props = { outputLanguage: "german", resumeText: "Stale source", applicationContext: {
+    job_title: "Engineer", company: "First", job_description: "Python",
+  }};
+  await mount(props);
+  await click("Open cover letter");
+  const text = () => host.querySelector('[aria-label="Cover letter draft"]');
+  expect(host.querySelector("dialog").textContent).toContain("German");
+  expect(api.generateCoverLetter).not.toHaveBeenCalled();
+  await click("Generate draft");
+  expect(api.generateCoverLetter).toHaveBeenCalledWith(expect.objectContaining({
+    output_language: "german", resume_text: "experience[1].highlights[1]: Built Python APIs.",
+    job_title: "Engineer",
+  }), expect.any(AbortSignal));
+  expect(text().value).toBe("Generated");
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(text(), "My\n\nletter");
+    text().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  await click("Save draft");
+  expect(api.saveCoverLetter).toHaveBeenCalledWith(expect.objectContaining({
+    profile_id: "test-cv", company: "First", cover_letter: "My\n\nletter",
+  }));
+  await click("Back");
+  await mount();
+  await click("Open cover letter");
+  expect(text().value).toBe("Second");
+  await click("Back");
+  await mount(props);
+  await click("Open cover letter");
+  expect(text().value).toBe("My\n\nletter");
+});
+
+it("protects edits on declined regeneration, verification failure and late completion after cancel", async () => {
+  api.loadCoverLetter.mockResolvedValue("Original");
+  const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+  vi.stubGlobal("confirm", confirm);
+  await mount({ outputLanguage: "english" });
+  await click("Open cover letter");
+  await click("Regenerate draft");
+  expect(api.generateCoverLetter).not.toHaveBeenCalled();
+  api.generateCoverLetter.mockRejectedValueOnce(new Error("Could not verify"));
+  await click("Regenerate draft");
+  expect(host.querySelector("dialog [role=alert]").textContent).toContain("Could not verify");
+  let resolve;
+  api.generateCoverLetter.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  await click("Regenerate draft");
+  await click("Cancel generation");
+  await act(() => resolve("Late draft"));
+  expect(host.querySelector('[aria-label="Cover letter draft"]').value).toBe("Original");
 });
 
 it.each([

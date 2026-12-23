@@ -223,6 +223,7 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                           previewIsStale={previewIsStale}
                           pdfError={pdfError}
                           jobAi={<CvJobAiPanel
+                            outputLanguage={cvOutputLanguage || cvReview?.outputLanguage}
                             profileId={cvReview?.canonical?.profile_id}
                             cvData={cvDraftState?.sourceProfileId && cvDraftState.sourceProfileId === cvReview?.canonical?.profile_id
                               ? cvDraftState.payload?.data : cvReview?.canonical?.data}

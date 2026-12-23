@@ -138,6 +138,18 @@ class CoverLetterResponse(BaseModel):
     cover_letter: str
 
 
+class CoverLetterContext(BaseModel):
+    profile_id: str = Field(pattern=r"\S")
+    job_title: str = ""
+    company: str = ""
+    job_url: str = ""
+    job_description: str = Field(pattern=r"\S")
+
+
+class CoverLetterDraft(CoverLetterContext):
+    cover_letter: str = Field(pattern=r"\S")
+
+
 class CvRequest(BaseModel):
     resume_text: str
     job_title: str
