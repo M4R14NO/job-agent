@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { system } from "../theme";
 import CvReview from "./CvReview";
 import CvIdModal from "./CvIdModal";
+import * as api from "../api/llm";
 
 let host, root;
 beforeEach(() => {
@@ -16,7 +17,88 @@ beforeEach(() => {
 afterEach(async () => {
   await act(() => root.unmount());
   host.remove();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("opens one role by content, keeps edits on switch and returns focus on Done", async () => {
+  const canonical = { data: { experience: [
+    { title: "Lead", organization: "North", period: "2020" },
+    { title: "Lead", organization: "South" }
+  ] } };
+  await act(() => root.render(<ChakraProvider value={system}>
+    <CvReview workspaceMode templateId="awesomecv" canonical={canonical} />
+  </ChakraProvider>));
+  const section = host.querySelector('[aria-label="Experience, 2 entries"]');
+  await act(() => section.click());
+  const button = (text) => [...section.closest("section").querySelectorAll("button")]
+    .find((node) => node.textContent.includes(text));
+  expect(button("North")?.textContent).toContain("2020");
+  await act(() => button("North").click());
+  const title = document.activeElement;
+  expect(title.value).toBe("Lead");
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(title, "Director");
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(() => button("South").click());
+  expect(title.closest("[hidden]")).not.toBeNull();
+  expect(document.activeElement.value).toBe("Lead");
+  await act(() => button("North").click());
+  expect(document.activeElement.value).toBe("Director");
+  await act(() => button("Done").click());
+  expect(document.activeElement).toBe(button("North"));
+});
+
+it("keeps mapped suggestions with duplicate roles through moves, removal and adding", async () => {
+  const experience = ["North", "South"].map((organization) => ({
+    title: "Lead", organization, period: "", location: "", details: ["Built tools"]
+  }));
+  const canonical = { data: { experience: experience.map(({ organization, title }) => ({
+    organization, title, bullets: [{ text: "Built tools" }]
+  })) } };
+  vi.spyOn(api, "previewCvMapping").mockResolvedValue({ payload: { experience } });
+  vi.spyOn(api, "suggestCvSection").mockResolvedValue({ suggestion: "Built APIs", reason: "Specific" });
+  const preview = vi.fn();
+  await act(async () => root.render(<ChakraProvider value={system}>
+    <CvReview workspaceMode templateId="awesomecv" canonical={canonical} model="test" onPreviewPayloadChange={preview} />
+  </ChakraProvider>));
+  const section = host.querySelector('[aria-label="Experience, 2 entries"]').closest("section");
+  const click = async (text) => act(() => [...section.querySelectorAll("button")]
+    .find((node) => !node.closest("[hidden]") && (node.textContent.includes(text) || node.ariaLabel === text)).click());
+  await click("Experience");
+  await click("South");
+  await click("Suggest wording");
+  await click("Move Lead, 2 of 2 up");
+  await click("Accept");
+  expect([...section.querySelectorAll("textarea")].map((node) => node.value)).toEqual(["Built APIs", "Built tools"]);
+  await click("North");
+  await click("Remove");
+  await click("Add experience");
+  expect(document.activeElement.value).toBe("");
+  expect(document.activeElement.labels[0].textContent).toBe("Title");
+  expect(section.textContent).toContain("Untitled experience 2");
+  expect(section.textContent).not.toContain("North");
+  expect(section.querySelector("textarea").value).toBe("Built APIs");
+  expect(preview.mock.lastCall[0].experience).toEqual([
+    { ...experience[1], details: ["Built APIs"] },
+    { organization: "", title: "", location: "", period: "", details: [] }
+  ]);
+});
+
+it("summarizes awards, certificates, education, volunteering and publications without requiring details", async () => {
+  const canonical = { data: {
+    awards: [{ title: "Prize", issuer: "Guild" }],
+    certificates: [{ title: "Safety", year: "2025" }],
+    education: [{ degree: "MSc", institution: "College" }],
+    volunteer: [{ role: "Coach", organization: "Club" }],
+    publications: [{ title: "Paper", venue: "Journal" }]
+  } };
+  await act(() => root.render(<ChakraProvider value={system}>
+    <CvReview workspaceMode templateId="awesomecv" canonical={canonical} />
+  </ChakraProvider>));
+  const summaries = [...host.querySelectorAll("button[aria-expanded=false]")].map((button) => button.textContent);
+  expect(summaries).toEqual(expect.arrayContaining(["PrizeGuild", "Safety2025", "MScCollege", "CoachClub", "PaperJournal"]));
 });
 
 it("labels repeated fields and commits a section rename only on confirmation", async () => {

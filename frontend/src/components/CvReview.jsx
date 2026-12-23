@@ -26,8 +26,18 @@ import { useCvReviewOverwriteDialogController } from "../hooks/useCvDialogsContr
 import OverwriteConfirmationModal from "./OverwriteConfirmationModal";
 import CvSectionControls, { SectionMenu } from "./CvSectionControls";
 import CvSectionSuggestion from "./CvSectionSuggestion";
+import CvEntryList from "./CvEntryList";
 import CvPassageContext from "./CvPassageContext";
 import { cvPassages, replaceCvPassage } from "../workflow/cvPassages";
+
+const ENTRY_SECTIONS = {
+  experience: { noun: "experience", fields: ["title", "organization", "period", "location"], bullets: "exp_bullet" },
+  volunteer: { noun: "volunteer role", fields: ["role", "organization", "period", "location"], bullets: "vol_bullet" },
+  education: { noun: "education", fields: ["degree", "institution", "period", "location"], bullets: "edu_bullet" },
+  honors: { noun: "award", fields: ["title", "issuer", "year", "location"], mapped: ["award", "event", "date", "location"] },
+  certificates: { noun: "certificate", fields: ["title", "issuer", "year", "location"], mapped: ["title", "organization", "date", "location"] },
+  writing: { noun: "publication", fields: ["title", "venue", "year", "role"], mapped: ["title", "location", "period", "role"] }
+};
 
 const DEFAULT_SECTION_ORDER = [
   "summary",
@@ -254,12 +264,16 @@ const normalizeHipsterSectionOrders = ({
 
 const bulletsToText = (bullets) => bullets.map((bullet) => bullet.text).join("\n");
 
-const textToBullets = (text, prefix) =>
-  text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => ({ id: makeId(prefix), text: line, source_id: null }));
+const mapEntryToPreview = (key, entry) => {
+  const { fields, mapped = fields, bullets } = ENTRY_SECTIONS[key];
+  const item = Object.fromEntries(fields.map((field, index) => [mapped[index], entry[field]]));
+  if (bullets) item.details = entry.bullets.map((bullet) => bullet.text);
+  if (key === "writing") {
+    item.role ||= "Publication";
+    item.details = entry.notes.split("\n");
+  }
+  return item;
+};
 
 const splitCommaList = (value) =>
   String(value || "")
@@ -286,61 +300,6 @@ const mapPreviewItemToCanonical = (section, item) => {
         id: item.id || makeId("int"),
         name: item.name || ""
       };
-    case "experience":
-      return {
-        id: item.id || makeId("exp"),
-        title: item.title || "",
-        organization: item.organization || "",
-        location: item.location || "",
-        period: item.period || "",
-        bullets: textToBullets((item.details || []).join("\n"), "exp_bullet")
-      };
-    case "volunteer":
-      return {
-        id: item.id || makeId("vol"),
-        role: item.role || "",
-        organization: item.organization || "",
-        location: item.location || "",
-        period: item.period || "",
-        bullets: textToBullets((item.details || []).join("\n"), "vol_bullet")
-      };
-    case "honors":
-      return {
-        id: item.id || makeId("award"),
-        title: item.award || "",
-        issuer: item.event || "",
-        year: item.date || "",
-        location: item.location || ""
-      };
-    case "certificates":
-      return {
-        id: item.id || makeId("cert"),
-        title: item.title || "",
-        issuer: item.organization || "",
-        year: item.date || "",
-        location: item.location || ""
-      };
-    case "writing":
-    case "writings":
-      return {
-        id: item.id || makeId("pub"),
-        title: item.title || "",
-        venue: item.location || "",
-        year: item.period || "",
-        notes: (item.details || []).join("\n"),
-        role: item.role || ""
-      };
-    case "education":
-      return {
-        id: item.id || makeId("edu"),
-        degree: item.degree || "",
-        institution: item.institution || "",
-        location: item.location || "",
-        period: item.period || "",
-        bullets: textToBullets((item.details || []).join("\n"), "edu_bullet")
-      };
-    default:
-      return item;
   }
 };
 
@@ -934,7 +893,8 @@ export default function CvReview({
     const section = sectionRefs.current[key];
     if (!section) return;
     pendingSectionFocus.current = null;
-    const target = section.querySelector("input:not(:disabled), textarea:not(:disabled), select:not(:disabled)")
+    const target = section.querySelector(".cv-entry-list button[aria-expanded], .cv-entry-list > button")
+      || section.querySelector("input:not(:disabled), textarea:not(:disabled), select:not(:disabled)")
       || section.querySelector(".workspace-section-toggle");
     target?.focus({ preventScroll: true });
     section.scrollIntoView({ block: "start", inline: "nearest" });
@@ -1545,7 +1505,7 @@ export default function CvReview({
 
   const renderWorkspaceSection = ({ key, title, content }) => {
     const sourceKey = PREVIEW_SECTION_TO_CANONICAL[key] || key;
-    const source = previewPayload?.[key === "writing" ? "writings" : key] ?? formData[sourceKey];
+    const source = ENTRY_SECTIONS[key] ? formData[sourceKey] : previewPayload?.[key] ?? formData[sourceKey];
     const count = Array.isArray(source) ? source.length : null;
     const countLabel = `${count ?? 0} ${count === 1 ? "entry" : "entries"}`;
     const summary = key === "basics"
@@ -2028,13 +1988,8 @@ export default function CvReview({
       section={section} text={text} model={model} lmTimeout={lmTimeout} onAccept={onAccept} />
   );
 
-  const renderPreviewDetailsSuggestion = (section, index, entry, label) => renderSuggestion(
-    label, (entry.details || []).join("\n"),
-    (text) => updatePreviewListItem(section, index, { details: text.split("\n") }),
-    `${section}/${index}/${entry.id || [entry.title, entry.role, entry.organization, entry.period].join("/")}`
-  );
-
   const renderPreviewEditorSection = (key) => {
+    if (ENTRY_SECTIONS[key]) return renderEntries(key);
     if (!previewPayload) {
       return <p className="helper">Generate the mapped preview before editing.</p>;
     }
@@ -2156,348 +2111,6 @@ export default function CvReview({
               onClick={() => addPreviewListItem("interests", { name: "" })}
             >
               Add interest
-            </button>
-          </div>
-        );
-      case "experience":
-        return (
-          <div className="preview-stack">
-            {(previewPayload.experience || []).map((entry, idx) => (
-              <div key={`exp-${idx}`} className={`sub-card${getItemDragClass("preview:experience", idx)}`} {...itemDragEvents("preview:experience", idx, (i) => handlePreviewItemDrop("experience", i))}>
-                <div className="sub-card-header">
-                  <div className="sub-card-title-row">
-                    {renderItemDragHandle("preview:experience", idx)}
-                    <strong>Role {idx + 1}</strong>
-                  </div>
-                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("experience", idx)}>
-                    Remove
-                  </button>
-                </div>
-                <div className="field-grid">
-                  <label className="form-field">Title
-                    <input
-                      value={entry.title || ""}
-                      onChange={(event) => updatePreviewListItem("experience", idx, { title: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Organization
-                    <input
-                      value={entry.organization || ""}
-                      onChange={(event) => updatePreviewListItem("experience", idx, { organization: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Location
-                    <input
-                      value={entry.location || ""}
-                      onChange={(event) => updatePreviewListItem("experience", idx, { location: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Period
-                    <input
-                      value={entry.period || ""}
-                      onChange={(event) => updatePreviewListItem("experience", idx, { period: event.target.value })}
-                    />
-                  </label>
-                </div>
-                <label className="form-field">Details (one per line)
-                  <textarea
-                    value={(entry.details || []).join("\n")}
-                    onChange={(event) =>
-                      updatePreviewListItem("experience", idx, { details: event.target.value.split("\n") })
-                    }
-                  />
-                </label>
-                {renderPreviewDetailsSuggestion("experience", idx, entry, `Experience · Role ${idx + 1}`)}
-              </div>
-            ))}
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => addPreviewListItem("experience", { title: "", organization: "", location: "", period: "", details: [] })}
-            >
-              Add experience
-            </button>
-          </div>
-        );
-      case "volunteer":
-        return (
-          <div className="preview-stack">
-            {(previewPayload.volunteer || []).map((entry, idx) => (
-              <div key={`vol-${idx}`} className={`sub-card${getItemDragClass("preview:volunteer", idx)}`} {...itemDragEvents("preview:volunteer", idx, (i) => handlePreviewItemDrop("volunteer", i))}>
-                <div className="sub-card-header">
-                  <div className="sub-card-title-row">
-                    {renderItemDragHandle("preview:volunteer", idx)}
-                    <strong>Volunteer {idx + 1}</strong>
-                  </div>
-                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("volunteer", idx)}>
-                    Remove
-                  </button>
-                </div>
-                <div className="field-grid">
-                  <label className="form-field">Role
-                    <input
-                      value={entry.role || ""}
-                      onChange={(event) => updatePreviewListItem("volunteer", idx, { role: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Organization
-                    <input
-                      value={entry.organization || ""}
-                      onChange={(event) => updatePreviewListItem("volunteer", idx, { organization: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Location
-                    <input
-                      value={entry.location || ""}
-                      onChange={(event) => updatePreviewListItem("volunteer", idx, { location: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Period
-                    <input
-                      value={entry.period || ""}
-                      onChange={(event) => updatePreviewListItem("volunteer", idx, { period: event.target.value })}
-                    />
-                  </label>
-                </div>
-                <label className="form-field">Details (one per line)
-                  <textarea
-                    value={(entry.details || []).join("\n")}
-                    onChange={(event) =>
-                      updatePreviewListItem("volunteer", idx, { details: event.target.value.split("\n") })
-                    }
-                  />
-                </label>
-                {renderPreviewDetailsSuggestion("volunteer", idx, entry, `Volunteer · Role ${idx + 1}`)}
-              </div>
-            ))}
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => addPreviewListItem("volunteer", { role: "", organization: "", location: "", period: "", details: [] })}
-            >
-              Add volunteer
-            </button>
-          </div>
-        );
-      case "honors":
-        return (
-          <div className="preview-stack">
-            {(previewPayload.honors || []).map((honor, idx) => (
-              <div key={`honor-${idx}`} className={`sub-card${getItemDragClass("preview:honors", idx)}`} {...itemDragEvents("preview:honors", idx, (i) => handlePreviewItemDrop("honors", i))}>
-                <div className="sub-card-header">
-                  <div className="sub-card-title-row">
-                    {renderItemDragHandle("preview:honors", idx)}
-                    <strong>Honor {idx + 1}</strong>
-                  </div>
-                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("honors", idx)}>
-                    Remove
-                  </button>
-                </div>
-                <div className="field-grid">
-                  <label className="form-field">Award
-                    <input
-                      value={honor.award || ""}
-                      onChange={(event) => updatePreviewListItem("honors", idx, { award: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Event
-                    <input
-                      value={honor.event || ""}
-                      onChange={(event) => updatePreviewListItem("honors", idx, { event: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Location
-                    <input
-                      value={honor.location || ""}
-                      onChange={(event) => updatePreviewListItem("honors", idx, { location: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Date
-                    <input
-                      value={honor.date || ""}
-                      onChange={(event) => updatePreviewListItem("honors", idx, { date: event.target.value })}
-                    />
-                  </label>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => addPreviewListItem("honors", { award: "", event: "", location: "", date: "" })}
-            >
-              Add honor
-            </button>
-          </div>
-        );
-      case "certificates":
-        return (
-          <div className="preview-stack">
-            {(previewPayload.certificates || []).map((cert, idx) => (
-              <div key={`cert-${idx}`} className={`sub-card${getItemDragClass("preview:certificates", idx)}`} {...itemDragEvents("preview:certificates", idx, (i) => handlePreviewItemDrop("certificates", i))}>
-                <div className="sub-card-header">
-                  <div className="sub-card-title-row">
-                    {renderItemDragHandle("preview:certificates", idx)}
-                    <strong>Certificate {idx + 1}</strong>
-                  </div>
-                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("certificates", idx)}>
-                    Remove
-                  </button>
-                </div>
-                <div className="field-grid">
-                  <label className="form-field">Title
-                    <input
-                      value={cert.title || ""}
-                      onChange={(event) => updatePreviewListItem("certificates", idx, { title: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Organization
-                    <input
-                      value={cert.organization || ""}
-                      onChange={(event) => updatePreviewListItem("certificates", idx, { organization: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Location
-                    <input
-                      value={cert.location || ""}
-                      onChange={(event) => updatePreviewListItem("certificates", idx, { location: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Date
-                    <input
-                      value={cert.date || ""}
-                      onChange={(event) => updatePreviewListItem("certificates", idx, { date: event.target.value })}
-                    />
-                  </label>
-                </div>
-              </div>
-            ))}
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => addPreviewListItem("certificates", { title: "", organization: "", location: "", date: "" })}
-            >
-              Add certificate
-            </button>
-          </div>
-        );
-      case "writing":
-        return (
-          <div className="preview-stack">
-            {(previewPayload.writings || []).map((writing, idx) => (
-              <div key={`writing-${idx}`} className={`sub-card${getItemDragClass("preview:writing", idx)}`} {...itemDragEvents("preview:writing", idx, (i) => handlePreviewItemDrop("writing", i))}>
-                <div className="sub-card-header">
-                  <div className="sub-card-title-row">
-                    {renderItemDragHandle("preview:writing", idx)}
-                    <strong>Writing {idx + 1}</strong>
-                  </div>
-                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("writings", idx)}>
-                    Remove
-                  </button>
-                </div>
-                <div className="field-grid">
-                  <label className="form-field">Role
-                    <input
-                      value={writing.role || ""}
-                      onChange={(event) => updatePreviewListItem("writings", idx, { role: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Title
-                    <input
-                      value={writing.title || ""}
-                      onChange={(event) => updatePreviewListItem("writings", idx, { title: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Location
-                    <input
-                      value={writing.location || ""}
-                      onChange={(event) => updatePreviewListItem("writings", idx, { location: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Period
-                    <input
-                      value={writing.period || ""}
-                      onChange={(event) => updatePreviewListItem("writings", idx, { period: event.target.value })}
-                    />
-                  </label>
-                </div>
-                <label className="form-field">Details (one per line)
-                  <textarea
-                    value={(writing.details || []).join("\n")}
-                    onChange={(event) =>
-                      updatePreviewListItem("writings", idx, { details: event.target.value.split("\n") })
-                    }
-                  />
-                </label>
-                {renderPreviewDetailsSuggestion("writings", idx, writing, `Publications · Entry ${idx + 1}`)}
-              </div>
-            ))}
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => addPreviewListItem("writings", { role: "", title: "", location: "", period: "", details: [] })}
-            >
-              Add writing
-            </button>
-          </div>
-        );
-      case "education":
-        return (
-          <div className="preview-stack">
-            {(previewPayload.education || []).map((entry, idx) => (
-              <div key={`edu-${idx}`} className={`sub-card${getItemDragClass("preview:education", idx)}`} {...itemDragEvents("preview:education", idx, (i) => handlePreviewItemDrop("education", i))}>
-                <div className="sub-card-header">
-                  <div className="sub-card-title-row">
-                    {renderItemDragHandle("preview:education", idx)}
-                    <strong>Education {idx + 1}</strong>
-                  </div>
-                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("education", idx)}>
-                    Remove
-                  </button>
-                </div>
-                <div className="field-grid">
-                  <label className="form-field">Degree
-                    <input
-                      value={entry.degree || ""}
-                      onChange={(event) => updatePreviewListItem("education", idx, { degree: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Institution
-                    <input
-                      value={entry.institution || ""}
-                      onChange={(event) => updatePreviewListItem("education", idx, { institution: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Location
-                    <input
-                      value={entry.location || ""}
-                      onChange={(event) => updatePreviewListItem("education", idx, { location: event.target.value })}
-                    />
-                  </label>
-                  <label className="form-field">Period
-                    <input
-                      value={entry.period || ""}
-                      onChange={(event) => updatePreviewListItem("education", idx, { period: event.target.value })}
-                    />
-                  </label>
-                </div>
-                <label className="form-field">Details (one per line)
-                  <textarea
-                    value={(entry.details || []).join("\n")}
-                    onChange={(event) =>
-                      updatePreviewListItem("education", idx, { details: event.target.value.split("\n") })
-                    }
-                  />
-                </label>
-                {renderPreviewDetailsSuggestion("education", idx, entry, `Education · Entry ${idx + 1}`)}
-              </div>
-            ))}
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => addPreviewListItem("education", { degree: "", institution: "", location: "", period: "", details: [] })}
-            >
-              Add education
             </button>
           </div>
         );
@@ -2814,146 +2427,6 @@ export default function CvReview({
     });
   };
 
-  const renderExperience = () => {
-    const isEnabled = enabledSections.has("experience");
-    return renderCollapsibleSection({
-      key: "experience",
-      title: "Experience",
-      actions: renderSectionActions(
-        "experience",
-        <button
-          type="button"
-          className="ghost icon-button"
-          onClick={() => addListItem("experience", {
-            id: makeId("exp"),
-            title: "",
-            organization: "",
-            location: "",
-            period: "",
-            bullets: []
-          })}
-          disabled={!isEnabled}
-        >
-          <span className="icon" aria-hidden="true">＋</span>
-          <span>Add</span>
-        </button>
-      ),
-      dragKey: "experience",
-      isEnabled,
-      helper: isEnabled ? null : "Section disabled. Enable to edit.",
-      content: isEnabled ? (
-        <>
-          {formData.experience.map((entry, index) => (
-            <div key={entry.id} className="sub-card">
-              <div className="sub-card-header">
-                <strong>Role {index + 1}</strong>
-                <div className="inline-actions">
-                  <button type="button" className="ghost" onClick={() => moveListItem("experience", index, "up")}>Up</button>
-                  <button type="button" className="ghost" onClick={() => moveListItem("experience", index, "down")}>Down</button>
-                  <button type="button" className="btn-danger" onClick={() => removeListItem("experience", index)}>Remove</button>
-                </div>
-              </div>
-              <div className="field-grid">
-                <label className="form-field">Title
-                  <input value={entry.title} onChange={(e) => updateListItem("experience", index, { title: e.target.value })} />
-                </label>
-                <label className="form-field">Organization
-                  <input value={entry.organization} onChange={(e) => updateListItem("experience", index, { organization: e.target.value })} />
-                </label>
-                <label className="form-field">Location
-                  <input value={entry.location} onChange={(e) => updateListItem("experience", index, { location: e.target.value })} />
-                </label>
-                <label className="form-field">Period
-                  <input value={entry.period} onChange={(e) => updateListItem("experience", index, { period: e.target.value })} />
-                </label>
-              </div>
-              <label className="form-field">Highlights (one per line)
-                <textarea
-                  value={bulletsToText(entry.bullets)}
-                  onChange={(e) => updateListItem("experience", index, { bullets: textToBullets(e.target.value, "exp_bullet") })}
-                />
-              </label>
-              {renderSuggestion(`Experience · Role ${index + 1}`, bulletsToText(entry.bullets),
-                (text) => updateListItem("experience", index, { bullets: textToBullets(text, "exp_bullet") }), entry.id)}
-            </div>
-          ))}
-        </>
-      ) : (
-        <p className="helper">Enable this section to edit the content.</p>
-      )
-    });
-  };
-
-  const renderEducation = () => {
-    const isEnabled = enabledSections.has("education");
-    return renderCollapsibleSection({
-      key: "education",
-      title: "Education",
-      actions: renderSectionActions(
-        "education",
-        <button
-          type="button"
-          className="ghost icon-button"
-          onClick={() => addListItem("education", {
-            id: makeId("edu"),
-            degree: "",
-            institution: "",
-            location: "",
-            period: "",
-            bullets: []
-          })}
-          disabled={!isEnabled}
-        >
-          <span className="icon" aria-hidden="true">＋</span>
-          <span>Add</span>
-        </button>
-      ),
-      dragKey: "education",
-      isEnabled,
-      helper: isEnabled ? null : "Section disabled. Enable to edit.",
-      content: isEnabled ? (
-        <>
-          {formData.education.map((entry, index) => (
-            <div key={entry.id} className="sub-card">
-              <div className="sub-card-header">
-                <strong>Education {index + 1}</strong>
-                <div className="inline-actions">
-                  <button type="button" className="ghost" onClick={() => moveListItem("education", index, "up")}>Up</button>
-                  <button type="button" className="ghost" onClick={() => moveListItem("education", index, "down")}>Down</button>
-                  <button type="button" className="btn-danger" onClick={() => removeListItem("education", index)}>Remove</button>
-                </div>
-              </div>
-              <div className="field-grid">
-                <label className="form-field">Degree
-                  <input value={entry.degree} onChange={(e) => updateListItem("education", index, { degree: e.target.value })} />
-                </label>
-                <label className="form-field">Institution
-                  <input value={entry.institution} onChange={(e) => updateListItem("education", index, { institution: e.target.value })} />
-                </label>
-                <label className="form-field">Location
-                  <input value={entry.location} onChange={(e) => updateListItem("education", index, { location: e.target.value })} />
-                </label>
-                <label className="form-field">Period
-                  <input value={entry.period} onChange={(e) => updateListItem("education", index, { period: e.target.value })} />
-                </label>
-              </div>
-              <label className="form-field">Details (one per line)
-                <textarea
-                  value={bulletsToText(entry.bullets)}
-                  onChange={(e) => updateListItem("education", index, { bullets: textToBullets(e.target.value, "edu_bullet") })}
-                />
-              </label>
-              {renderSuggestion(`Education · Entry ${index + 1}`, bulletsToText(entry.bullets),
-                (text) => updateListItem("education", index, { bullets: textToBullets(text, "edu_bullet") }), entry.id)}
-            </div>
-          ))}
-        </>
-      ) : (
-        <p className="helper">Enable this section to edit the content.</p>
-      )
-    });
-  };
-
   const renderSkills = () => {
     const isEnabled = enabledSections.has("skills");
     return renderCollapsibleSection({
@@ -3001,76 +2474,6 @@ export default function CvReview({
                   />
                 </label>
               </div>
-            </div>
-          ))}
-        </>
-      ) : (
-        <p className="helper">Enable this section to edit the content.</p>
-      )
-    });
-  };
-
-  const renderVolunteer = () => {
-    const isEnabled = enabledSections.has("volunteer");
-    return renderCollapsibleSection({
-      key: "volunteer",
-      title: "Volunteer",
-      actions: renderSectionActions(
-        "volunteer",
-        <button
-          type="button"
-          className="ghost icon-button"
-          onClick={() => addListItem("volunteer", {
-            id: makeId("vol"),
-            role: "",
-            organization: "",
-            location: "",
-            period: "",
-            bullets: []
-          })}
-          disabled={!isEnabled}
-        >
-          <span className="icon" aria-hidden="true">＋</span>
-          <span>Add</span>
-        </button>
-      ),
-      dragKey: "volunteer",
-      isEnabled,
-      helper: isEnabled ? null : "Section disabled. Enable to edit.",
-      content: isEnabled ? (
-        <>
-          {formData.volunteer.map((entry, index) => (
-            <div key={entry.id} className="sub-card">
-              <div className="sub-card-header">
-                <strong>Volunteer {index + 1}</strong>
-                <div className="inline-actions">
-                  <button type="button" className="ghost" onClick={() => moveListItem("volunteer", index, "up")}>Up</button>
-                  <button type="button" className="ghost" onClick={() => moveListItem("volunteer", index, "down")}>Down</button>
-                  <button type="button" className="btn-danger" onClick={() => removeListItem("volunteer", index)}>Remove</button>
-                </div>
-              </div>
-              <div className="field-grid">
-                <label className="form-field">Role
-                  <input value={entry.role} onChange={(e) => updateListItem("volunteer", index, { role: e.target.value })} />
-                </label>
-                <label className="form-field">Organization
-                  <input value={entry.organization} onChange={(e) => updateListItem("volunteer", index, { organization: e.target.value })} />
-                </label>
-                <label className="form-field">Location
-                  <input value={entry.location} onChange={(e) => updateListItem("volunteer", index, { location: e.target.value })} />
-                </label>
-                <label className="form-field">Period
-                  <input value={entry.period} onChange={(e) => updateListItem("volunteer", index, { period: e.target.value })} />
-                </label>
-              </div>
-              <label className="form-field">Highlights (one per line)
-                <textarea
-                  value={bulletsToText(entry.bullets)}
-                  onChange={(e) => updateListItem("volunteer", index, { bullets: textToBullets(e.target.value, "vol_bullet") })}
-                />
-              </label>
-              {renderSuggestion(`Volunteer · Role ${index + 1}`, bulletsToText(entry.bullets),
-                (text) => updateListItem("volunteer", index, { bullets: textToBullets(text, "vol_bullet") }), entry.id)}
             </div>
           ))}
         </>
@@ -3171,168 +2574,69 @@ export default function CvReview({
     });
   };
 
-  const renderHonors = () => {
-    const isEnabled = enabledSections.has("honors");
-    return renderCollapsibleSection({
-      key: "honors",
-      title: "Honors & Awards",
-      actions: renderSectionActions(
-        "honors",
-        <button
-          type="button"
-          className="ghost icon-button"
-          onClick={() => addListItem("awards", { id: makeId("award"), title: "", issuer: "", year: "" })}
-          disabled={!isEnabled}
-        >
-          <span className="icon" aria-hidden="true">＋</span>
-          <span>Add</span>
-        </button>
-      ),
-      dragKey: "honors",
-      isEnabled,
-      helper: isEnabled ? null : "Section disabled. Enable to edit.",
-      content: isEnabled ? (
-        <>
-          {formData.awards.map((entry, index) => (
-            <div key={entry.id} className="sub-card">
-              <div className="sub-card-header">
-                <strong>Award {index + 1}</strong>
-                <div className="inline-actions">
-                  <button type="button" className="ghost" onClick={() => moveListItem("awards", index, "up")}>Up</button>
-                  <button type="button" className="ghost" onClick={() => moveListItem("awards", index, "down")}>Down</button>
-                  <button type="button" className="btn-danger" onClick={() => removeListItem("awards", index)}>Remove</button>
-                </div>
-              </div>
-              <div className="field-grid">
-                <label className="form-field">Title
-                  <input value={entry.title} onChange={(e) => updateListItem("awards", index, { title: e.target.value })} />
-                </label>
-                <label className="form-field">Issuer
-                  <input value={entry.issuer} onChange={(e) => updateListItem("awards", index, { issuer: e.target.value })} />
-                </label>
-                <label className="form-field">Year
-                  <input value={entry.year} onChange={(e) => updateListItem("awards", index, { year: e.target.value })} />
-                </label>
-              </div>
-            </div>
-          ))}
-        </>
-      ) : (
-        <p className="helper">Enable this section to edit the content.</p>
-      )
-    });
-  };
-
-  const renderCertificates = () => {
-    const isEnabled = enabledSections.has("certificates");
-    return renderCollapsibleSection({
-      key: "certificates",
-      title: "Certificates",
-      actions: renderSectionActions(
-        "certificates",
-        <button
-          type="button"
-          className="ghost icon-button"
-          onClick={() => addListItem("certificates", { id: makeId("cert"), title: "", issuer: "", year: "" })}
-          disabled={!isEnabled}
-        >
-          <span className="icon" aria-hidden="true">＋</span>
-          <span>Add</span>
-        </button>
-      ),
-      dragKey: "certificates",
-      isEnabled,
-      helper: isEnabled ? null : "Section disabled. Enable to edit.",
-      content: isEnabled ? (
-        <>
-          {formData.certificates.map((entry, index) => (
-            <div key={entry.id} className="sub-card">
-              <div className="sub-card-header">
-                <strong>Certificate {index + 1}</strong>
-                <div className="inline-actions">
-                  <button type="button" className="ghost" onClick={() => moveListItem("certificates", index, "up")}>Up</button>
-                  <button type="button" className="ghost" onClick={() => moveListItem("certificates", index, "down")}>Down</button>
-                  <button type="button" className="btn-danger" onClick={() => removeListItem("certificates", index)}>Remove</button>
-                </div>
-              </div>
-              <div className="field-grid">
-                <label className="form-field">Title
-                  <input value={entry.title} onChange={(e) => updateListItem("certificates", index, { title: e.target.value })} />
-                </label>
-                <label className="form-field">Issuer
-                  <input value={entry.issuer} onChange={(e) => updateListItem("certificates", index, { issuer: e.target.value })} />
-                </label>
-                <label className="form-field">Year
-                  <input value={entry.year} onChange={(e) => updateListItem("certificates", index, { year: e.target.value })} />
-                </label>
-              </div>
-            </div>
-          ))}
-        </>
-      ) : (
-        <p className="helper">Enable this section to edit the content.</p>
-      )
-    });
-  };
-
-  const renderWriting = () => {
-    const isEnabled = enabledSections.has("writing");
-    return renderCollapsibleSection({
-      key: "writing",
-      title: "Publications",
-      actions: renderSectionActions(
-        "writing",
-        <button
-          type="button"
-          className="ghost icon-button"
-          onClick={() => addListItem("publications", { id: makeId("pub"), title: "", venue: "", year: "", notes: "" })}
-          disabled={!isEnabled}
-        >
-          <span className="icon" aria-hidden="true">＋</span>
-          <span>Add</span>
-        </button>
-      ),
-      dragKey: "writing",
-      isEnabled,
-      helper: isEnabled ? null : "Section disabled. Enable to edit.",
-      content: isEnabled ? (
-        <>
-          {formData.publications.map((entry, index) => (
-            <div key={entry.id} className="sub-card">
-              <div className="sub-card-header">
-                <strong>Publication {index + 1}</strong>
-                <div className="inline-actions">
-                  <button type="button" className="ghost" onClick={() => moveListItem("publications", index, "up")}>Up</button>
-                  <button type="button" className="ghost" onClick={() => moveListItem("publications", index, "down")}>Down</button>
-                  <button type="button" className="btn-danger" onClick={() => removeListItem("publications", index)}>Remove</button>
-                </div>
-              </div>
-              <div className="field-grid">
-                <label className="form-field">Title
-                  <input value={entry.title} onChange={(e) => updateListItem("publications", index, { title: e.target.value })} />
-                </label>
-                <label className="form-field">Venue
-                  <input value={entry.venue} onChange={(e) => updateListItem("publications", index, { venue: e.target.value })} />
-                </label>
-                <label className="form-field">Year
-                  <input value={entry.year} onChange={(e) => updateListItem("publications", index, { year: e.target.value })} />
-                </label>
-              </div>
-              <label className="form-field">Notes
-                <textarea value={entry.notes} onChange={(e) => updateListItem("publications", index, { notes: e.target.value })} />
-              </label>
-              {renderSuggestion(`Publications · Entry ${index + 1}`, entry.notes,
-                (text) => updateListItem("publications", index, { notes: text }), entry.id)}
-            </div>
-          ))}
-        </>
-      ) : (
-        <p className="helper">Enable this section to edit the content.</p>
-      )
-    });
+  const renderEntries = (key) => {
+    const { noun, fields, bullets } = ENTRY_SECTIONS[key];
+    const section = PREVIEW_SECTION_TO_CANONICAL[key];
+    const entries = formData[section];
+    const payloadField = key === "writing" ? "writings" : key;
+    // Template mappings can truncate lists and details. Never rebuild the draft from them.
+    const replace = (next) => {
+      const draft = { ...formData, [section]: next };
+      setFormData(draft);
+      if (!previewPayload) {
+        scheduleNextPreview({ immediate: false });
+        return;
+      }
+      cancelScheduledPreview();
+      const items = next.map((entry) => mapEntryToPreview(key, entry));
+      setPreviewPayload({
+        ...previewPayload, [payloadField]: items,
+        sections: { ...previewPayload.sections, [key]: hasPreviewSectionContent(key, items) }
+      });
+      setPreviewHash(buildPreviewHashFrom(draft));
+    };
+    const change = (index, patch) => replace(entries.map((entry, i) => i === index ? { ...entry, ...patch } : entry));
+    const move = (from, to) => {
+      const next = [...entries];
+      const [entry] = next.splice(from, 1);
+      next.splice(to, 0, entry);
+      replace(next);
+    };
+    const hasDetails = bullets || key === "writing";
+    const onDetails = (index, text) => change(index, bullets
+      ? { bullets: text.split("\n").map((line) => ({ id: makeId(bullets), text: line, source_id: null })) }
+      : { notes: text });
+    return <CvEntryList key={`${resolvedInitialProfileId}/${key}`} noun={noun} fields={fields}
+      entries={entries}
+      onAdd={() => {
+        const id = makeId(section);
+        const empty = Object.fromEntries(fields.map((field) => [field, ""]));
+        replace([...entries, { id, ...empty, ...(bullets ? { bullets: [] } : key === "writing" ? { notes: "" } : {}) }]);
+        return id;
+      }}
+      onChange={change}
+      onRemove={(index) => replace(entries.filter((_, i) => i !== index))}
+      onMove={(index, delta) => move(index, index + delta)}
+      drag={(index) => ({
+        className: getItemDragClass(key, index),
+        button: renderItemDragHandle(key, index),
+        events: itemDragEvents(key, index, () => {
+          if (draggedItem.index !== index) move(draggedItem.index, index);
+          setDraggedItem(null);
+          setDragOverItem(null);
+        })
+      })}
+      detailsText={hasDetails ? (entry) => bullets ? bulletsToText(entry.bullets) : entry.notes : null}
+      onDetails={onDetails}
+      suggestion={(entry, index, text) => renderSuggestion(
+        `${SECTION_LABELS[key]} · ${["experience", "volunteer"].includes(key) ? "Role" : "Entry"} ${index + 1}`,
+        text, (value) => onDetails(index, value), `${key}/${entry.id}`
+      )}
+    />;
   };
 
   const renderSection = (key) => {
+    if (ENTRY_SECTIONS[key]) return renderEntries(key);
     switch (key) {
       case "summary":
         return renderSummary();
@@ -3342,18 +2646,6 @@ export default function CvReview({
         return renderLanguages();
       case "interests":
         return renderInterests();
-      case "experience":
-        return renderExperience();
-      case "volunteer":
-        return renderVolunteer();
-      case "honors":
-        return renderHonors();
-      case "certificates":
-        return renderCertificates();
-      case "writing":
-        return renderWriting();
-      case "education":
-        return renderEducation();
       default:
         return null;
     }

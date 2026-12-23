@@ -1108,6 +1108,36 @@
   width: max-content;
 }
 
+.cv-entry-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cv-entry-heading .workspace-section-toggle {
+  flex: 1;
+  min-width: 0;
+}
+
+.cv-entry-heading .workspace-section-toggle > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cv-entry-heading .helper {
+  display: block;
+}
+
+.cv-entry-list, .cv-entry-list .sub-card, .cv-entry-list .preview-stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .cv-entry-heading .item-drag-handle {
+    display: none;
+  }
+}
+
 .workspace-section-toggle {
   display: flex;
   align-items: center;
