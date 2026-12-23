@@ -1,17 +1,80 @@
 import { useEffect, useRef, useState } from "react";
 import { IconButton } from "@chakra-ui/react";
-import { Minus, Plus, MoveHorizontal } from "lucide-react";
+import { Minus, Plus, MoveHorizontal, Maximize, X, ChevronLeft, ChevronRight } from "lucide-react";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import "./pdf-preview.css";
 
-export default function PdfPreview({ url, zoom: controlledZoom, showZoomControls = true, isUpdating = false, isStale = false }) {
+export default function PdfPreview({ url, zoom: controlledZoom, showZoomControls = true, renderToolbar, isUpdating = false, isStale = false }) {
   const pages = useRef(null);
+  const dialog = useRef(null);
+  const opener = useRef(null);
+  const inlineView = useRef(null);
+  const restoreScroll = useRef(null);
+  const restoreFocus = useRef(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenZoom, setFullscreenZoom] = useState(100);
+  const [pageNumber, setPageNumber] = useState(1);
   const [localZoom, setZoom] = useState(100);
-  const zoom = controlledZoom ?? localZoom;
+  const inlineZoom = controlledZoom ?? localZoom;
+  const zoom = fullscreen ? fullscreenZoom : inlineZoom;
+  const changeZoom = fullscreen ? setFullscreenZoom : setZoom;
   const [pdf, setPdf] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
+  const openFullscreen = () => {
+    const scroller = pages.current.parentElement;
+    inlineView.current = { top: scroller.scrollTop, left: scroller.scrollLeft, page: pageNumber, overflow: document.body.style.overflow };
+    setFullscreenZoom(inlineZoom);
+    setFullscreen(true);
+    dialog.current.showModal();
+    document.body.style.overflow = "hidden";
+  };
+  const finishFullscreen = () => {
+    const previous = inlineView.current;
+    if (!previous) return;
+    restoreScroll.current = previous;
+    pages.current.parentElement.scrollTop = previous.top;
+    pages.current.parentElement.scrollLeft = previous.left;
+    document.body.style.overflow = previous.overflow;
+    inlineView.current = null;
+    setPageNumber(previous.page);
+    restoreFocus.current = true;
+    setFullscreen(false);
+    opener.current?.focus({ preventScroll: true });
+  };
   useEffect(() => {
+    if (fullscreen || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    opener.current?.focus({ preventScroll: true });
+    if (!opener.current?.getBoundingClientRect().width) {
+      opener.current?.closest(".cv-workspace")?.querySelector('.cv-workspace-mobile-switch button[aria-pressed="true"]')
+        ?.focus({ preventScroll: true });
+    }
+  }, [fullscreen]);
+  useEffect(() => () => {
+    if (inlineView.current) document.body.style.overflow = inlineView.current.overflow;
+  }, []);
+  const updatePageNumber = () => {
+    const scroller = pages.current.parentElement;
+    const top = scroller.getBoundingClientRect().top;
+    const canvases = [...pages.current.children];
+    const index = canvases.findIndex((canvas) => canvas.getBoundingClientRect().bottom > top + 20);
+    if (index >= 0) setPageNumber(index + 1);
+  };
+  const goToPage = (number) => {
+    const canvas = pages.current.children[number - 1];
+    if (!canvas) return;
+    const scroller = pages.current.parentElement;
+    scroller.scrollTop += canvas.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    setPageNumber(number);
+  };
+
+  useEffect(() => {
+    if (!url) {
+      setLoading(false);
+      return;
+    }
     let disposed = false;
     let task;
     async function loadPdf() {
@@ -75,7 +138,11 @@ export default function PdfPreview({ url, zoom: controlledZoom, showZoomControls
       const width = container.clientWidth;
       if (!width || (width === previousWidth && previousDensity === window.devicePixelRatio)) return;
       const scroller = container.parentElement;
-      if (previousWidth) {
+      if (restoreScroll.current) {
+        scroller.scrollTop = restoreScroll.current.top;
+        scroller.scrollLeft = restoreScroll.current.left;
+        restoreScroll.current = null;
+      } else if (previousWidth) {
         const ratio = width / previousWidth;
         const halfWidth = scroller.clientWidth / 2;
         scroller.scrollLeft = (scroller.scrollLeft + halfWidth) * ratio - halfWidth;
@@ -104,24 +171,57 @@ export default function PdfPreview({ url, zoom: controlledZoom, showZoomControls
     };
   }, [pdf]);
 
+  const fullscreenButton = (
+    <IconButton ref={opener} className="pdf-fullscreen-open" variant="ghost"
+        aria-label="Open PDF fullscreen" title={url ? "Open PDF fullscreen" : "Update preview to create a PDF"}
+        disabled={!url} onClick={openFullscreen}><Maximize /></IconButton>
+  );
   return (
-    <div className={`pdf-preview-viewer${showZoomControls ? "" : " pdf-preview-viewer-local"}`}>
-      {showZoomControls && <div className="pdf-zoom" role="group" aria-label="PDF zoom">
+    <div className={`pdf-preview-host${renderToolbar ? " has-toolbar" : ""}`}>
+      {renderToolbar?.({ fullscreenButton })}
+      <dialog ref={dialog} className="pdf-preview-dialog" role={fullscreen ? "dialog" : "region"}
+        aria-label={fullscreen ? "Fullscreen CV PDF" : "CV PDF"}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && fullscreen) {
+            event.preventDefault();
+            dialog.current.close();
+          }
+        }}
+        onClose={finishFullscreen} onCancel={(event) => { event.preventDefault(); dialog.current.close(); }}>
+      <div className={`pdf-preview-viewer${showZoomControls || fullscreen ? "" : " pdf-preview-viewer-local"}`}>
+      {(!renderToolbar || fullscreen) && <div className="pdf-zoom" role="group" aria-label="PDF zoom">
+        {(showZoomControls || fullscreen) && <>
         <IconButton size="xs" variant="ghost" aria-label="Zoom out" title="Zoom out"
-          disabled={zoom <= 50} onClick={() => setZoom(zoom - 25)}><Minus /></IconButton>
+          disabled={!url || zoom <= 50} onClick={() => changeZoom(zoom - 25)}><Minus /></IconButton>
         <output aria-label="Zoom relative to page width">{zoom}%</output>
         <IconButton size="xs" variant="ghost" aria-label="Zoom in" title="Zoom in"
-          disabled={zoom >= 300} onClick={() => setZoom(zoom + 25)}><Plus /></IconButton>
+          disabled={!url || zoom >= 300} onClick={() => changeZoom(zoom + 25)}><Plus /></IconButton>
         <IconButton size="xs" variant="ghost" aria-label="Fit to width" title="Fit to width"
-          onClick={() => setZoom(100)}><MoveHorizontal /></IconButton>
+          disabled={!url} onClick={() => changeZoom(100)}><MoveHorizontal /></IconButton>
+        </>}
+        {!fullscreen && fullscreenButton}
+        {fullscreen && <IconButton variant="ghost" aria-label="Close fullscreen" title="Back to editor"
+          onClick={() => dialog.current.close()}><X /></IconButton>}
       </div>}
+      {fullscreen && (isStale || isUpdating) && <p className="pdf-fullscreen-status" role="status">
+        {isUpdating ? "Updating preview..." : "Preview out of date — close and update the preview to see your latest edits."}
+      </p>}
       <div className="pdf-preview-pages" aria-label="CV PDF preview" role="region" tabIndex={0}
-        aria-busy={isUpdating} data-stale={isStale || undefined}>
-        {error ? (
+        aria-busy={isUpdating || loading} data-stale={isStale || undefined} onScroll={updatePageNumber}>
+        {!url ? <p role="status" className="helper">No PDF available. Update the preview to create one.</p> : error ? (
           <p role="alert" className="error">Could not display the PDF. Try updating the preview or downloading the file. {error}</p>
         ) : loading ? <p role="status" className="helper">Loading PDF...</p> : null}
         <div ref={pages} style={{ width: `${zoom}%`, marginInline: "auto" }} />
       </div>
+      {pdf && <div className="pdf-page-navigation" role="group" aria-label="PDF pages">
+        <IconButton variant="ghost" aria-label="Previous page" disabled={pageNumber <= 1}
+          onClick={() => goToPage(pageNumber - 1)}><ChevronLeft /></IconButton>
+        <output aria-live="polite" aria-label="Current PDF page">{pageNumber} / {pdf.numPages}</output>
+        <IconButton variant="ghost" aria-label="Next page" disabled={pageNumber >= pdf.numPages}
+          onClick={() => goToPage(pageNumber + 1)}><ChevronRight /></IconButton>
+      </div>}
+      </div>
+      </dialog>
     </div>
   );
 }

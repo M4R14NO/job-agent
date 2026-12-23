@@ -55,7 +55,7 @@ Required invariants:
 - `frontend/src/components/CvReviewWorkspace.jsx`
   - Shared review shell for standalone Create CV, W1 create/branch-review and Manage profiles.
   - Owns the 56 px document header, CV switch and action menus, output language, save status, download actions, and narrow-screen Edit/PDF view switch.
-  - Supplies a single local PDF toolbar through the preview render boundary: update/retry, successful-save count, freshness and zoom. The toolbar lives inside `PdfPreviewCard`, not above both workspace panes.
+  - Supplies a single local PDF toolbar through the preview render boundary: update/retry, successful-save count, freshness, zoom and fullscreen. `PdfPreviewCard` passes the toolbar renderer to `PdfPreview`, which supplies its fullscreen action beside the existing zoom controls, without an extra row.
   - Receives available navigation callbacks from the flow owners; it does not implement profile loading or W1 transitions. The full document name stays available in both menus while the header truncates it.
   - Desktop exposes Save changes and the primary Download PDF directly; mobile exposes them and output language through the touch-accessible action menu.
   - The action menu opens the existing CV copies & advanced settings editor through controlled state, without duplicating its save/copy operations.
@@ -124,6 +124,9 @@ Required invariants:
   - Renders all pages with local PDF.js assets instead of relying on a browser PDF plugin. Each preview URL owns a separate render task, destroyed on replacement.
   - Zoom is relative to the available page width (100% fits). Resizing or zooming redraws the loaded PDF at display density without a new backend request.
   - Workspace zoom is controlled by the shared workspace and survives preview updates; other consumers retain local zoom controls.
+  - Owns fullscreen in a viewport-sized modal dialog, with the same mounted PDF.js document/canvases and no backend render request on opening. No native Fullscreen API is required on mobile.
+  - Owns current-page indication, previous/next navigation, fullscreen zoom/fit and stale-preview status. Close and Escape restore inline zoom, PDF scroll and opener focus without unmounting the editor. If rotation hides the original opener, focus returns to the selected mobile view control.
+  - `frontend/src/components/pdf-preview.css` keeps all PDF actions at least 44 x 44 CSS px and the dialog visible across mobile pane hiding and orientation changes.
 - `frontend/src/hooks/usePdfPreviewRender.js`
   - Owns preview request exclusion and successful-render acknowledgement. Keeps the previous PDF while updating or on failure, ignores superseded responses, and subtracts only the successful saves captured when the render started.
 - `frontend/src/components/CvReview.jsx`
@@ -485,6 +488,49 @@ switch/new actions remain disabled while changes need saving.
   native summary markers were `none`, and no horizontal document overflow
   occurred. These are viewport-based browser checks, not a physical-device
   software-keyboard test.
+
+### Fullscreen PDF validation (issue #40)
+
+- Focused regression:
+  `cd frontend && npm run test:run -- src/components/PdfPreview.test.jsx src/components/CvReviewWorkspace.test.jsx`.
+  Covers opening the existing document from the shared toolbar without reloading,
+  inline zoom/scroll/focus restoration, page boundaries, Close/Escape and missing PDF.
+- Final commands: `cd frontend && npm run test:run` and
+  `cd frontend && npm run build`. This JSX project has no separate typecheck script.
+- Live shared-browser checks used the existing synthetic Alex Rivers CV in My CVs
+  and the standalone review. One-page PDF, zoom, fit, Close and Escape passed.
+  An unsaved first-name edit survived fullscreen and was restored without saving.
+  Content scroll (120 px), PDF scroll (80 px) and inline 100% zoom survived closing;
+  fullscreen opening/editing did not add a `/cv/render-template` request.
+- An isolated temporary browser fixture mounted the real Create/W1 views, shared
+  wizard and autosave controller with a valid synthetic two-page PDF. Both page
+  buttons, page indication, 125% zoom and fit passed. W1 Create and standalone
+  review retained edits; W1 step leave saved them. Branch-review opened step 5
+  with the exact `Adapt CV to new job` CTA and zero parse/adaptation requests.
+- Autosave retained its production 20-second configuration. With Playwright's
+  controlled clock, the fixture had zero saves at 19,999 ms and one at 20,000 ms.
+  An intercepted HTTP 503 exposed Retry save and left the badge at one; the next
+  successful interval save advanced it to two. Preview updates stayed at zero
+  until the explicit Update preview action.
+- Fixture boundaries: generation, authentication and profile persistence were
+  not live end-to-end checks. Profile writes were intercepted for the exact
+  fixture ID; its mapping requests reported HTTP 401. The live app reported an
+  unavailable LLM (HTTP 502). PDF.js rendering and the UI/controller behavior
+  under test remained real. No existing record was saved or deleted.
+- Mobile reproduction, repeated after integrating the button into the toolbar:
+  select PDF preview, open fullscreen, zoom/fit, navigate pages, rotate and close.
+  At **360 x 800**, **390 x 844**, **800 x 360** and **844 x 390 CSS px**, the
+  dialog exactly filled the viewport and document scroll width equalled viewport
+  width. Every fullscreen button measured at least **44 x 44 CSS px**. Zoomed
+  content scrolled inside the PDF region, not the document. Real touch events
+  closed the dialog without a keyboard; screenshots were visually inspected.
+- Desktop-to-mobile rotation while Edit CV was selected kept fullscreen visible.
+  Closing restored Edit CV and focused its selected view button when the original
+  opener became hidden. The fullscreen action remained inside the existing
+  local toolbar at desktop and mobile widths; it added no standalone row.
+- The fixture was unmounted, its object URL revoked, routes removed and its tab
+  closed before deleting its temporary source. The original shared app remains
+  usable with the saved synthetic CV unchanged.
 
 ## Profile domain
 - `frontend/src/hooks/useCvProfilesController.js`
