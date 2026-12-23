@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChakraProvider } from "@chakra-ui/react";
 import { system } from "../theme";
 import CvProfileList from "./CvProfileList";
 import CvEntry from "./CvEntry";
+import Applications from "./Applications";
+import * as api from "../api/llm";
+import useProfileWorkflowController from "../hooks/useProfileWorkflowController";
 
 const render = (props) => renderToStaticMarkup(
   <ChakraProvider value={system}>
@@ -15,6 +18,117 @@ const render = (props) => renderToStaticMarkup(
 );
 
 describe("My CVs document list", () => {
+  it("edits only the chosen version, retries failures and refreshes stale revisions without resubmitting", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const profiles = Array.from({ length: 7 }, (_, i) => ({
+      profile_id: `version-${i}`, revision: 3, job_url: "https://example.org/job",
+      application_date: "2026-12-03", application_status: "applied", data: { summary: `Text ${i}` }
+    }));
+    const selected = profiles[4];
+    const reload = vi.fn();
+    const open = vi.fn();
+    const put = vi.spyOn(api, "saveCvProfile").mockRejectedValueOnce(new Error("Offline"))
+      .mockRejectedValueOnce(Object.assign(new Error("Stale"), { status: 409 }));
+    function Library() {
+      const [items, setItems] = useState(profiles);
+      const { handleApplicationStatus } = useProfileWorkflowController({
+        profileState: { cvDraftState: {}, loadedProfileSnapshot: {}, applicationContext: {} },
+        actions: { upsertCvProfileInList: saved => setItems(items.map(p => p.profile_id === saved.profile_id ? saved : p)) }
+      });
+      return <Applications profiles={items} onOpen={open} onSaveStatus={handleApplicationStatus}
+        onRetry={() => { reload(); setItems(items.map(p => ({ ...p, revision: 4 }))); }} />;
+    }
+    const click = selector => act(async () => container.querySelector(selector).click());
+    const choose = async () => {
+      await click('[aria-label="Edit status for version-4"]');
+      expect(container.querySelector("form strong").textContent).toContain("version-4");
+      await act(async () => {
+        const select = container.querySelector("form select");
+        select.value = "";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    };
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    document.body.append(container);
+    try {
+      await act(async () => root.render(<ChakraProvider value={system}><Library /></ChakraProvider>));
+      expect(container.textContent).not.toContain("version-4");
+      await click("li > button:last-of-type");
+      expect(container.querySelectorAll('[aria-label^="Open CV"]')).toHaveLength(7);
+      await click('[aria-label="Open CV version-4"]');
+      expect(open).toHaveBeenCalledWith(selected);
+      await choose();
+      await click('form button[type="button"]');
+      expect(put).not.toHaveBeenCalled();
+      await choose();
+      await click('button[type="submit"]');
+      expect(container.querySelector('[role="alert"]').textContent).toContain("Offline");
+      expect(container.querySelector("form select").value).toBe("");
+      await click('button[type="submit"]');
+      expect(reload).toHaveBeenCalledOnce();
+      expect(container.querySelector('[role="alert"]').textContent).toContain("changed elsewhere");
+      expect(container.querySelector("form")).toBeNull();
+      let finish;
+      put.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      await choose();
+      await click('button[type="submit"]');
+      await click('button[type="submit"]');
+      expect(put).toHaveBeenCalledTimes(3);
+      const payload = { ...selected, revision: 4, application_status: null };
+      expect(put).toHaveBeenLastCalledWith(selected.profile_id, payload);
+      await act(async () => finish({ ...payload, revision: 5, updated_at: "2026-12-04" }));
+      expect(container.querySelector("li > button").textContent).toContain("Not set");
+    } finally {
+      put.mockRestore();
+      await act(async () => root.unmount());
+      container.remove();
+      delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    }
+  });
+
+  it("protects a dirty single CV and removes a saved status from the active filter", async () => {
+    const rootNode = document.createElement("div");
+    const root = createRoot(rootNode);
+    const profile = { profile_id: "one", company: "Example", application_status: "applied" };
+    const save = vi.fn();
+    const show = (dirtyId, item = profile) => act(async () => root.render(
+      <ChakraProvider value={system}>
+        <Applications profiles={[item]} dirtyId={dirtyId} onSaveStatus={save} />
+      </ChakraProvider>
+    ));
+    const click = selector => act(async () => rootNode.querySelector(selector).click());
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    document.body.append(rootNode);
+    try {
+      await show("one");
+      await click(".cv-application-toolbar button");
+      await act(async () => {
+        const filter = rootNode.querySelector("select");
+        filter.value = "applied";
+        filter.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await click("li > button");
+      expect(rootNode.querySelector("form select").disabled).toBe(true);
+      expect(rootNode.textContent).toContain("Save your editor changes");
+      await show(null);
+      await act(async () => {
+        const select = rootNode.querySelector("form select");
+        select.value = "offer";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await click('button[type="submit"]');
+      expect(save).toHaveBeenCalledWith(profile, "offer");
+      await show(null, { ...profile, application_status: "offer" });
+      expect(rootNode.textContent).toContain("0 applications");
+      expect(rootNode.textContent).toContain("No matching applications");
+    } finally {
+      await act(async () => root.unmount());
+      rootNode.remove();
+      delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    }
+  });
+
   it("combines inclusive application filters, resets them and distinguishes missing data from load failures", async () => {
     const container = document.createElement("div");
     const root = createRoot(container);
@@ -39,18 +153,19 @@ describe("My CVs document list", () => {
     try {
       await show(profiles);
       await act(async () => button("Applications").click());
-      expect(results().textContent).toContain("Unknown date");
-      expect(results().textContent).toContain("Unknown status");
+      expect(results().textContent).toContain("—");
+      expect(results().textContent).toContain("Not set");
+      await act(async () => button("Filters").click());
       await change(results().querySelector("select"), "applied");
       const [from, to] = results().querySelectorAll("input");
       await change(from, "2026-12-03");
       await change(to, "2026-12-03");
       expect(results().querySelectorAll("li")).toHaveLength(1);
-      expect(results().querySelector("li").textContent).toContain("one");
+      expect(results().querySelector("li [aria-label*='one']")).not.toBeNull();
       await change(from, "2026-12-02");
       await change(to, "2026-12-02");
       expect(results().textContent).toContain("No matching applications");
-      await act(async () => results().querySelector("button").click());
+      await act(async () => button("Reset").click());
       expect(results().querySelectorAll("li")).toHaveLength(4);
       await show([]);
       expect(results().textContent).toContain("No applications yet");

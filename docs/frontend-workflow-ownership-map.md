@@ -407,7 +407,13 @@ without job or application details are excluded. Exact trimmed job URLs group
 CVs; without a URL only explicit duplicate links with matching company, title
 and description group them. Names alone never link records. The most recently
 updated profile supplies the whole row, including cleared fields. This is a
-profile timestamp, not a separate application revision. Edit via Job & AI.
+profile timestamp, not a separate application revision. In Applications (#74,
+#76), expand the CV count to open a specific version. Edit the status directly
+for a single CV or choose Edit status beside one version. The profile workflow
+controller saves only that profile, preserving its date and content with the
+existing revision-checked PUT. The saved version becomes the row source, so
+filters and counts can change. Save pending edits to that CV first. A conflict
+requires reloading and reviewing the current value before trying again.
 
 Validation: `cd frontend && npm run test:run && npm run build` passed (81 tests).
 Shared-browser Playwright used a same-origin frame running the live app and API

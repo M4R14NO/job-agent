@@ -117,6 +117,12 @@ export const buildSaveAndSwitchPayload = ({
   data: mergeProfileImageIntoDataFn(basePayload.data || existing.data, applicationContext.profile_image)
 });
 
+// Preserve the displayed revision so a concurrent update cannot be overwritten.
+export const buildApplicationStatusPayload = (profile, status) => ({
+  ...profile,
+  application_status: status || null
+});
+
 export const buildUpdateApplicationProfilePayload = ({
   existing,
   targetProfileId,

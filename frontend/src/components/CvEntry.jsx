@@ -83,6 +83,7 @@ export default function CvEntry({
   onRemapProfileCvText,
   onDeleteProfiles,
   onDuplicateProfile,
+  onApplicationStatus,
   onDownloadProfilePdf,
   onRetryProfiles,
   onStartNewCv,
@@ -657,7 +658,7 @@ export default function CvEntry({
         <div className="cv-library-header">
           <h2>My CVs</h2>
           {activeProfileId && (
-            <Button size="sm" variant="outline" aria-expanded={profileBrowserOpen}
+            <Button size="sm" variant="outline" aria-expanded={profileBrowserOpen} disabled={busy}
               onClick={() => setProfileBrowserOpen(!profileBrowserOpen)}>
               {profileBrowserOpen ? "Back to editor" : "Switch CV"}
             </Button>
@@ -703,12 +704,13 @@ export default function CvEntry({
         {(!isJobMode || profileBrowserOpen) && (
           <div hidden={!isJobMode && Boolean(activeProfileId) && !profileBrowserOpen}>
           {!isJobMode && <div className="cv-library-views" role="group" aria-label="My CVs views">
-            <Button variant={showApplications ? "ghost" : "subtle"} aria-pressed={!showApplications}
+            <Button variant={showApplications ? "ghost" : "subtle"} aria-pressed={!showApplications} disabled={busy}
               onClick={() => setShowApplications(false)}>Documents</Button>
             <Button variant={showApplications ? "subtle" : "ghost"} aria-pressed={showApplications}
               onClick={() => setShowApplications(true)}>Applications</Button>
           </div>}
           {!isJobMode && showApplications && <Applications profiles={cvProfiles} loading={profilesLoading}
+            onSaveStatus={onApplicationStatus} dirtyId={saveState?.hasChanges ? activeProfileId : null}
             error={profilesError} onRetry={onRetryProfiles} onOpen={openDocument} disabled={busy} />}
           <div hidden={!isJobMode && showApplications}>
           <CvProfileList
