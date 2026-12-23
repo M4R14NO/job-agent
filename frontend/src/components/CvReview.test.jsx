@@ -28,10 +28,22 @@ it("labels repeated fields and commits a section rename only on confirmation", a
   </ChakraProvider>));
   const roles = [...host.querySelectorAll("input")].filter((input) => ["First", "Second"].includes(input.value));
   expect(roles.map((input) => input.labels[0]?.textContent)).toEqual(["Title", "Title"]);
-  await act(() => host.querySelector('button[aria-label="Summary"]').click());
-  const rename = () => host.querySelector('button[title="Rename section"]');
+  const section = host.querySelector('button[aria-label="Summary"]').closest("section");
+  const actions = () => section.querySelector("summary[aria-label]");
+  expect(section.querySelector('button[aria-label="Summary"]').textContent).toContain("Engineer");
+  await act(() => section.querySelector('button[aria-label="Summary"]').click());
+  expect(section.querySelector('button[aria-label="Summary"]').textContent).not.toContain("Engineer");
+  const visibility = section.querySelector('[aria-label="Hide Summary in PDF"]');
+  visibility.scrollIntoView = vi.fn();
+  await act(() => visibility.click());
+  expect(document.activeElement).toBe(section.querySelector('[aria-label="Show Summary in PDF"]'));
+  expect(section.querySelector('[aria-expanded="true"]')).not.toBeNull();
+  expect(section.textContent).toContain("Hidden from PDF");
+  await act(() => section.querySelector('[aria-label="Show Summary in PDF"]').click());
+  await act(() => section.querySelector('button[aria-label="Summary"]').click());
   for (const key of ["Escape", "Enter"]) {
-    await act(() => rename().click());
+    await act(() => actions().click());
+    await act(() => section.querySelector('button[title="Rename section"]').click());
     const input = host.querySelector('[aria-label="Section title"]');
     expect(document.activeElement).toBe(input);
     await act(() => {
@@ -41,7 +53,8 @@ it("labels repeated fields and commits a section rename only on confirmation", a
     expect(host.querySelector('option[value="summary"]').textContent).toBe("Summary");
     await act(() => { input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
     expect(host.querySelector('option[value="summary"]').textContent).toBe(key === "Escape" ? "Summary" : "Profile");
-    expect(document.activeElement).toBe(rename());
+    expect(document.activeElement).toBe(actions());
+    expect(section.querySelector('[aria-expanded="false"]')).not.toBeNull();
   }
 });
 

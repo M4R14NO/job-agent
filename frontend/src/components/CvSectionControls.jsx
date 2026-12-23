@@ -1,5 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ChevronRight, GripVertical, ListOrdered, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, ListOrdered, Plus } from "lucide-react";
+
+export function SectionMenu({ className, children }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const menu = ref.current;
+    const dismiss = (event) => {
+      if (!menu.contains(event.target)) menu.open = false;
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [open]);
+
+  return <details className={className} ref={ref} onToggle={(event) => setOpen(event.currentTarget.open)}
+    onKeyDown={(event) => {
+      if (event.key !== "Escape" || !ref.current.open) return;
+      event.stopPropagation();
+      ref.current.open = false;
+      ref.current.querySelector("summary").focus();
+    }}>{children}</details>;
+}
 
 export default function CvSectionControls({ groups, labels, hiddenSections, onAdd, onReorder, onEdit }) {
   const [announcement, setAnnouncement] = useState("");
@@ -29,18 +55,19 @@ export default function CvSectionControls({ groups, labels, hiddenSections, onAd
 
   return (
     <div className="workspace-section-controls">
-      <details className="workspace-add-section">
-        <summary className="secondary"><Plus size={16} /> Add section <ChevronRight size={14} /></summary>
-        <div className="workspace-section-add-list">
+      <SectionMenu className="workspace-add-section">
+        <summary className="secondary" aria-label="Add section" title="Add section"><Plus size={16} /><span>Add section</span></summary>
+        <div className="workspace-section-panel workspace-section-add-list">
           <p className="helper">Each supported section can appear once. Existing content is kept when hidden.</p>
           {hiddenSections.length ? hiddenSections.map((key) => (
             <button key={key} type="button" className="ghost" aria-label={`Add ${labels[key]} section`}
               onClick={() => onAdd(key)}><Plus size={14} /> {labels[key]}</button>
           )) : <p className="helper">All supported sections are already added.</p>}
         </div>
-      </details>
-      <details className="workspace-organize-sections">
-        <summary className="secondary"><ListOrdered size={16} /> Organize sections <ChevronRight size={14} /></summary>
+      </SectionMenu>
+      <SectionMenu className="workspace-organize-sections">
+        <summary className="secondary" aria-label="Organize sections" title="Organize sections"><ListOrdered size={16} /><span>Organize sections</span></summary>
+        <div className="workspace-section-panel">
         <p className="helper">
           Use the drag handle or Move up/down buttons. Personal information stays first.
           {groups.length > 1 ? " Sections stay in their template column; Contact stays first in the sidebar." : ""}
@@ -82,7 +109,8 @@ export default function CvSectionControls({ groups, labels, hiddenSections, onAd
             </ol>
           </div>
         ))}
-      </details>
+        </div>
+      </SectionMenu>
       <span className="workspace-section-announcement" role="status" aria-live="polite" aria-atomic="true">{announcement}</span>
     </div>
   );

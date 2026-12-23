@@ -137,9 +137,11 @@ describe("shared review workspace", () => {
       }
     }} />);
     expect(markup).toContain('aria-label="Jump to section"');
+    expect(markup.match(/>Jump to section/g)).toHaveLength(1);
+    expect(markup).toContain('aria-label="Section tools"');
     expect(markup).toContain("Collapse all");
     expect(markup).toMatch(/aria-label="Experience, 2 entries"[^>]*aria-expanded="false"/);
-    expect(markup).toContain("Alex Rivers");
+    expect(markup).not.toContain("Alex Rivers");
     expect(markup).toContain('aria-controls=');
     expect(markup).toContain('class="workspace-section-body" hidden=""');
     expect(markup).toContain('value="Engineer"');
@@ -167,6 +169,8 @@ describe("shared review workspace", () => {
       data: { languages: [{ name: "English" }], education: [{ degree: "MSc" }] }
     }} />);
     expect(markup).toContain('<option value="contact">Contact heading</option>');
+    expect(markup).toContain('aria-label="Contact heading actions"');
+    expect(markup).not.toContain('aria-label="Hide Contact heading in PDF"');
     expect(markup).toContain('aria-label="Languages, 1 entry"');
     expect(markup).toContain('aria-label="Education, 1 entry"');
     expect(markup).toContain('value="English"');
