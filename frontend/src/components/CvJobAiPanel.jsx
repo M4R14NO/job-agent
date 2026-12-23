@@ -100,8 +100,9 @@ export default function CvJobAiPanel({
     <section aria-label="Next steps" hidden={!showSteps}>
       <h2>Next steps</h2>
       <CvRequirementCheck key={profileId} documentId={profileId} cvData={cvData} jobDescription={context.job_description || ""}
+        onPassageUndo={!onPassageAccept && passageEditor ? (...args) => passageEditor.current?.undo(...args) ?? false : undefined}
         onPassageAccept={onPassageAccept || (passageEditor ? (...args) => passageEditor.current?.accept(...args) ?? false : undefined)}
-        model={selectedModel} lmTimeout={lmTimeout} />
+        model={selectedModel} lmTimeout={lmTimeout} outputLanguage={outputLanguage} />
       {!described && showSteps && <p>Add a job description to check job fit and open the cover letter.</p>}
       <div className="cv-job-tools">
         {onAdapt ? <Button variant="outline" disabled={busy || adaptationDisabled} onClick={onAdapt}><Sparkles size={16}/>Adapt CV to new job</Button>
@@ -112,7 +113,7 @@ export default function CvJobAiPanel({
         {described && <CvCoverLetter profileId={profileId} cvData={cvData} job={context} outputLanguage={outputLanguage}
           model={selectedModel} lmTimeout={lmTimeout} />}
       </div>
-      {!onAdapt && <p>{saveState?.hasChanges ? "Save changes before creating a tailored copy." : "The original CV stays unchanged."}</p>}
+      {!onAdapt && <p>{saveState?.hasChanges ? "Save changes before creating a tailored copy." : "Creating a tailored copy leaves this CV unchanged."}</p>}
       {!resumeText.trim() && <p>Add original CV text to tailor this CV.</p>}
       {!described && !selectedModel && <p>AI model unavailable. Check backend configuration.</p>}
       {busy && saveState?.status !== "saving" && <p role="status">Tailoring CV...</p>}

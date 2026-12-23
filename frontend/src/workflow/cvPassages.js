@@ -18,7 +18,7 @@ export function cvPassages(data, path = [], root = data) {
     if (!editable) return [];
     const sourcePath = path.map((part, index) => typeof part === "number" ? `[${part + 1}]` : `${index ? "." : ""}${part}`).join("");
     const sectionLabel = section.charAt(0).toUpperCase() + section.slice(1);
-    const entry = typeof path[1] === "number" ? ` · ${entryName(root[section][path[1]], path[1])}` : "";
+    const entry = typeof path[1] === "number" ? ` · ${entryName(root[section], path[1])}` : "";
     const bullet = path.includes("bullets") ? ` · Bullet ${path[path.indexOf("bullets") + 1] + 1}` : "";
     const skill = path.at(-2) === "items" ? ` · Skill ${key + 1}` : "";
     return [{ path, sourcePath, text: data, label: `${sectionLabel}${entry}${bullet}${skill}` }];
@@ -28,9 +28,10 @@ export function cvPassages(data, path = [], root = data) {
   return [];
 }
 
-function entryName(entry, index) {
-  return [entry.organization, entry.title, entry.category, entry.name, entry.period].filter(Boolean).join(" · ")
-    || `Entry ${index + 1}`;
+function entryName(entries, index) {
+  const entry = entries[index];
+  const name = [entry.organization, entry.title, entry.category, entry.name, entry.period].filter(Boolean).join(" · ");
+  return [name, entries.length > 1 && `${index + 1} of ${entries.length}`].filter(Boolean).join(" · ") || "Entry 1";
 }
 
 export function cvPlacements(data) {
@@ -41,7 +42,7 @@ export function cvPlacements(data) {
       if (!Array.isArray(entry?.[field])) return;
       additions.push({
         kind, path: [section, index, field], sourcePath: `${section}[${index + 1}].${field}+`,
-        label: `New ${kind} · ${entryName(entry, index)}`, text: "", organization: entry.organization
+        label: `New ${kind} · ${entryName(data[section], index)}`, text: "", organization: entry.organization
       });
     });
   }
@@ -55,15 +56,26 @@ export function invalidSkillText(placement, text) {
 export function guidedPlacements(data, result, item, experience) {
   const placements = cvPlacements(data);
   const bullets = placements.filter((entry) => entry.kind === "bullet");
-  const words = (text) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-  const notes = words(experience);
-  const matches = bullets.filter(({ organization }) => organization && notes.includes(words(organization)));
-  const specific = matches.filter((entry) => !matches.some((other) =>
-    words(other.organization) !== words(entry.organization) && words(other.organization).includes(words(entry.organization))));
   const suggested = item.cv_quote
     ? evidencePassage(result, item, placements.filter((entry) => !entry.kind))
-    : matches.length ? (specific.length === 1 ? specific[0] : null) : bullets[0];
+    : matchingRole(data, bullets, experience, item.requirement);
   return { suggested, placements: suggested ? [suggested, ...placements.filter((entry) => entry !== suggested)] : placements };
+}
+
+function matchingRole(data, bullets, experience, requirement) {
+  const words = (text) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, " ").trim()} `;
+  const notes = words(experience);
+  const named = bullets.filter(({ organization }) => organization && notes.includes(words(organization)));
+  const roles = named.length ? named.filter((entry) => !named.some((other) =>
+    words(other.organization) !== words(entry.organization) && words(other.organization).includes(words(entry.organization)))) : bullets;
+  if (roles.length === 1 && named.length) return roles[0];
+  const terms = new Set(words(`${experience} ${requirement}`).split(" ").filter((word) => word.length >= 3));
+  const ranked = roles.map((entry) => {
+    const role = data.experience[entry.path[1]];
+    const tokens = new Set(words([role.title, ...role.bullets.map((bullet) => bullet.text)].join(" ")).split(" "));
+    return { entry, score: [...terms].filter((term) => tokens.has(term)).length };
+  }).sort((a, b) => b.score - a.score);
+  return ranked[0]?.score >= 2 && ranked[0].score > (ranked[1]?.score || 0) ? ranked[0].entry : null;
 }
 
 export function replaceCvPassage(data, path, text) {

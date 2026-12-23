@@ -197,14 +197,18 @@ Required invariants:
     Missing job description, CV content or model is named before a request.
   - Add experience / Improve wording opens `CvRequirementGuide` in Job & AI.
     Experience notes are mandatory without evidence or for a new entry.
-    Placement suggests verified evidence or a new bullet at a named employer
-    (otherwise the first role). Only Generate suggestion requests wording.
+    Placement suggests verified evidence or a new bullet for a named employer
+    or uniquely matching role (at least two shared terms). Ambiguous matches
+    require explicit selection. Only Generate suggestion requests wording.
     Review supports editing, regenerating, discarding and explicit confirmation.
     Discard/Back restore the original requirement. Skip is reversible.
   - `useCvRequirementCheck` tracks edited/skipped items until a successful
     recheck. Last-check evidence is never promoted by an edit. Only the exact
     next draft returned by the editor permits continuing to another requirement;
     unrelated edits including change-and-undo invalidate navigation/proposals.
+    Confirmation shows the destination, text and current save/preview status.
+    Undo change restores the immediately preceding draft only while the exact
+    confirmed snapshot is current. It does not delete saved revisions.
   - `frontend/src/workflow/cvPassages.js` resolves verified Unicode-code-point
     evidence offsets to one complete editable canonical field, including multiline
     fields. Cross-field/ambiguous references require manual selection.
@@ -214,6 +218,10 @@ Required invariants:
     current draft snapshot and applies only the selected field, preserving entry
     IDs, sibling bullets and job context. It uses regular save/preview boundaries.
 - `frontend/src/components/PdfPreview.jsx`
+  - While a Job fit confirmation is visible, `workflow/pdfPassage.js` locates
+    a unique matching passage in the current PDF.js text runs. Preview-only
+    overlays mark the matching runs, never the exported document. Stale or
+    updating previews suppress highlights; ambiguous matches are not marked.
   - Renders all pages with local PDF.js assets instead of relying on a browser PDF plugin. Each preview URL owns a separate render task, destroyed on replacement.
   - Zoom is relative to the available page width (100% fits). Resizing or zooming redraws the loaded PDF at display density without a new backend request.
   - Workspace zoom is controlled by the shared workspace and survives preview updates; other consumers retain local zoom controls.

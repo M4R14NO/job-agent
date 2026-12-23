@@ -3633,10 +3633,21 @@ body:has(.modal[open]) {
   height: auto;
 }
 
-.pdf-preview-pages canvas + canvas {
+.pdf-preview-sheet { position: relative; }
+
+.pdf-preview-sheet + .pdf-preview-sheet {
   margin-top: 10px;
   border-top: 1px solid var(--chakra-colors-workspace-border);
 }
+
+.pdf-passage-highlight {
+  position: absolute;
+  background: rgb(255 201 0 / 35%);
+  outline: 1px solid #b37b00;
+  pointer-events: none;
+}
+
+.pdf-passage-status { min-width: 0; font-size: 12px; line-height: 1.2; }
 
 .pdf-preview-placeholder {
   display: grid;

@@ -1,7 +1,8 @@
 import { Button } from "@chakra-ui/react";
 import { CheckCircle2, Circle, CircleDashed, ChevronDown, ListChecks } from "lucide-react";
 import useCvRequirementCheck from "../hooks/useCvRequirementCheck";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { CvPassageStatus } from "./CvPassageContext";
 import CvRequirementGuide from "./CvRequirementGuide";
 
 const CATEGORIES = {
@@ -12,11 +13,12 @@ const CATEGORIES = {
 const sourcePrefix = (source, offset) => Array.from(source).slice(0, offset).join("");
 const lineNumber = (source, offset) => sourcePrefix(source, offset).split("\n").length;
 
-export default function CvRequirementCheck({ documentId, cvData, jobDescription, model, lmTimeout, onPassageAccept }) {
-  const { check, busy, syncing, error, missing, result, stale, captureSource, isCurrentSource, acceptPassage, sourceVersion, toggleSkip } = useCvRequirementCheck({
-    cvData, jobDescription, model, lmTimeout, onPassageAccept
+export default function CvRequirementCheck({ documentId, cvData, jobDescription, model, lmTimeout, outputLanguage, onPassageAccept, onPassageUndo }) {
+  const { check, busy, syncing, error, missing, result, stale, captureSource, isCurrentSource, acceptPassage, undo, sourceVersion, toggleSkip } = useCvRequirementCheck({
+    cvData, jobDescription, model, lmTimeout, onPassageAccept, onPassageUndo
   });
   const [selection, setSelection] = useState(null);
+  const status = useContext(CvPassageStatus);
   const list = useRef(null);
   const returnTo = useRef(null);
   const targetHeading = useRef(null);
@@ -28,6 +30,13 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
   const opportunities = result?.requirements.filter((item) => item.status !== "supported") || [];
   const next = opportunities.find((item) => !result.edited.includes(item) && !result.skipped.includes(item));
   const edited = selection && result.edited.includes(selection.item);
+  const highlight = edited && !stale && !syncing ? result.lastEdit.text : "";
+  const setHighlight = status?.setHighlight;
+  useEffect(() => {
+    if (!highlight || !setHighlight) return;
+    setHighlight(highlight);
+    return () => setHighlight("");
+  }, [highlight, setHighlight]);
   const selectionStale = selection && !edited && !isCurrentSource(selection.source);
   const back = () => {
     setSelection(null);
@@ -72,14 +81,18 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
       {selection && <section aria-label="Target passage" className="cv-requirement-target">
         <Button ref={targetHeading} variant="ghost" onClick={back}>Back to Job fit</Button>
         {selectionStale && <p role="alert">Source changed. Return to Job fit and check again before improving this passage.</p>}
-        {edited ? <div ref={(node) => node?.focus()} tabIndex={-1} className="cv-guide-done">
-          <strong>Updated in your draft: {selection.item.requirement}</strong>
-          <p>Save changes and update the PDF preview using the workspace actions.</p>
+        {edited ? <div className="cv-guide-done" role="status">
+          <strong>{stale ? "Previous edit" : "Change confirmed"} · {result.lastEdit.passage.label}</strong>
+          <blockquote>{result.lastEdit.text}</blockquote>
+          {!syncing && status && <p>{status.saveLabel}
+            {status.revision > 0 && ` · Last saved: version ${status.revision}`} · {status.previewLabel}</p>}
           {next && !stale && <Button colorPalette="blue" disabled={busy} onClick={() => open(next)}>Next requirement</Button>}
           <Button variant="outline" disabled={busy || missing.length > 0}
             onClick={() => { setSelection(null); check(); }}>Recheck requirements</Button>
+          {onPassageUndo && !stale && <Button variant="ghost" disabled={busy}
+            onClick={() => { if (undo()) back(); }}>Undo change</Button>}
         </div> : !selectionStale && <CvRequirementGuide item={selection.item} result={result} cvData={cvData}
-          documentId={documentId} model={model} lmTimeout={lmTimeout} sourceVersion={sourceVersion}
+          documentId={documentId} model={model} lmTimeout={lmTimeout} sourceVersion={sourceVersion} outputLanguage={outputLanguage}
           back={back} skip={() => { toggleSkip(selection.item); back(); }}
           accept={(target, text) => acceptPassage(selection.source, target, text, selection.item)} />}
       </section>}

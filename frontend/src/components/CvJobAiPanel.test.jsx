@@ -126,7 +126,7 @@ it.each([
     cv_quote: "Python APIs", job_start: 0, job_end: 20, cv_start: start, cv_end: end,
   }] });
   api.suggestCvSection.mockResolvedValue({ suggestion: "Built APIs with Python.", reason: "Highlights Python." });
-  await mount({ cvData, onPassageAccept });
+  await mount({ cvData, onPassageAccept, outputLanguage: "english" });
   await click("Check requirements");
   await click("Improve wording");
   await click("Find best placement");
@@ -134,8 +134,10 @@ it.each([
   expect(api.suggestCvSection).not.toHaveBeenCalled();
   await click("Generate suggestion");
   expect(api.suggestCvSection).toHaveBeenCalledWith(expect.objectContaining({
-    text, requirement: "Python", job_quote: "Use Python for APIs.",
+    text, requirement: "Python", job_quote: "Use Python for APIs.", output_language: "english",
   }));
+  await click("Regenerate");
+  expect(api.suggestCvSection.mock.lastCall[0].previous_suggestion).toBe("Built APIs with Python.");
   await click("Replace text");
   expect(onPassageAccept).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ path: ["summary"], text }),
@@ -143,7 +145,7 @@ it.each([
   );
 });
 
-it("rewrites only verified text, then appends a bullet without rechecking or overwriting siblings", async () => {
+it.each(["undo", "recheck"])("rewrites verified text, appends a bullet and supports %s without overwriting siblings", async (action) => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   api.previewCvMapping.mockReturnValue(new Promise(() => {}));
   const canonical = { profile_id: "test-cv", data: {
@@ -162,7 +164,8 @@ it("rewrites only verified text, then appends a bullet without rechecking or ove
   api.suggestCvSection.mockResolvedValue({ suggestion: "Built APIs with Python.", reason: "Reorders existing evidence." });
   function Harness() {
     const [data, setData] = useState(canonical.data);
-    return <CvReviewWorkspace profileId="test-cv" initialEditorTab="job-ai"
+    return <CvReviewWorkspace profileId="test-cv" initialEditorTab="job-ai" pdfUrl="blob:preview"
+      saveState={{ status: "saved", savedRevision: 7 }}
       jobAi={<CvJobAiPanel profileId="test-cv" cvData={data} selectedModel="test-model"
         applicationContext={{ job_description: "Use Python for APIs." }} />}>
       <CvReview workspaceMode canonical={canonical} model="test-model" templateId="awesomecv"
@@ -188,6 +191,7 @@ it("rewrites only verified text, then appends a bullet without rechecking or ove
   await click("Next requirement");
   await enterNotes("Deployed Kubernetes.");
   await click("Find best placement");
+  await act(async () => host.querySelector(".cv-guide-options button").click());
   api.suggestCvSection.mockResolvedValue({ suggestion: "Deployed Kubernetes.", reason: "Uses notes." });
   await click("Generate suggestion");
   expect(latest).toEqual(afterRewrite);
@@ -195,7 +199,18 @@ it("rewrites only verified text, then appends a bullet without rechecking or ove
   expect(latest.experience[0].bullets).toEqual([...afterRewrite.experience[0].bullets,
     { id: expect.any(String), source_id: null, text: "Deployed Kubernetes." }]);
   expect(host.textContent).toContain("2 of 2 edited");
+  const confirmation = host.querySelector(".cv-guide-done").textContent;
+  expect(confirmation).toContain("New bullet · Engineer");
+  expect(confirmation).toContain("Deployed Kubernetes.");
+  expect(confirmation).toContain("All changes saved · Last saved: version 7 · Preview up to date");
   expect(api.checkCvRequirements).toHaveBeenCalledTimes(1);
+  if (action === "undo") {
+    await click("Undo change");
+    expect(latest).toEqual(afterRewrite);
+    expect(host.textContent).toContain("1 of 2 edited");
+    expect(host.textContent).not.toContain("Result out of date");
+    return;
+  }
   await click("Recheck requirements");
   expect(api.checkCvRequirements.mock.lastCall[0].cv_text).toContain("Deployed Kubernetes.");
   expect(host.textContent).toContain("0 of 2 edited");

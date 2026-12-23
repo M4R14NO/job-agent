@@ -575,6 +575,8 @@
 }
 .cv-guide-options {
   display: grid;
+  grid-auto-rows: max-content;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 8px;
   max-height: min(36vh, 360px);
@@ -582,6 +584,8 @@
   padding: 2px;
 }
 .cv-guide-options button {
+  height: auto;
+  overflow-wrap: anywhere;
   text-align: left;
   white-space: normal;
   border: 1px solid var(--chakra-colors-workspace-border);

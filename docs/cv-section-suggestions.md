@@ -22,6 +22,12 @@ Job fit (#43) reuses this endpoint and review UI. Optional `requirement` and
 the user's own facts; only the selected passage and those facts expand the
 allowed source vocabulary. An empty target passage requires supplied experience.
 The job quotation alone must never authorize a new qualification.
+When Job fit supplies `output_language`, the suggestion and reason are translated
+instead of enforcing the input vocabulary. A second model call checks language
+and factual support against just the passage and notes. Unsupported numbers and
+unverified responses are rejected. This is not a substitute for human review.
+Guided regeneration passes `previous_suggestion` for phrasing variety only,
+never as evidence. Skills use a single label; bullets use action-led wording.
 
 Original, proposed text and reason remain separate until Accept or Confirm edited
 text. Reject and cancellation do not change the draft. Confirmation uses the

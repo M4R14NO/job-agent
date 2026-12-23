@@ -719,6 +719,8 @@ def suggest_cv_section(
             text=payload.text, section=payload.section, model=payload.model,
             lm_timeout=payload.lm_timeout,
             requirement=payload.requirement, job_quote=payload.job_quote, experience=payload.experience,
+            output_language=_normalize_output_language(payload.output_language),
+            previous_suggestion=payload.previous_suggestion,
         )
     except RuntimeError as exc:
         raise _lmstudio_error_response(str(exc)) from exc

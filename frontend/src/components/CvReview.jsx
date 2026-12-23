@@ -894,7 +894,17 @@ export default function CvReview({
   const passageEditor = useContext(CvPassageContext);
   useEffect(() => {
     if (!passageEditor) return;
+    const applyDraft = (next) => {
+      scheduleNextPreview({ immediate: false });
+      setPreviewPayload(null);
+      setFormData(next);
+      return next;
+    };
     const api = {
+      undo: (snapshot, previous) => {
+        if (readOnly || JSON.stringify(formData) !== JSON.stringify(snapshot)) return false;
+        return applyDraft(previous);
+      },
       accept: (passage, text, snapshot) => {
         if (readOnly || JSON.stringify(formData) !== JSON.stringify(snapshot)) return false;
         const target = cvPlacements(formData).find((item) => item.sourcePath === passage.sourcePath && item.text === passage.text);
@@ -902,10 +912,7 @@ export default function CvReview({
         const [section, index, field] = target.path;
         const value = target.kind === "bullet" ? { id: makeId("exp_bullet"), text, source_id: null } : text;
         const next = replaceCvPassage(formData, target.path, target.kind ? [...formData[section][index][field], value] : value);
-        scheduleNextPreview({ immediate: false });
-        setPreviewPayload(null);
-        setFormData(next);
-        return next;
+        return applyDraft(next);
       }
     };
     passageEditor.current = api;

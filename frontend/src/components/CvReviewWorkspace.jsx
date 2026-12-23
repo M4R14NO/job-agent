@@ -3,7 +3,7 @@ import { Button, IconButton } from "@chakra-ui/react";
 import { ArrowLeft, Check, ChevronDown, Download, FileText, MoreHorizontal, RefreshCw, Save, Minus, Plus, MoveHorizontal } from "lucide-react";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 import "./review-workspace.css";
-import CvPassageContext from "./CvPassageContext";
+import CvPassageContext, { CvPassageStatus, PdfPassageHighlight } from "./CvPassageContext";
 
 export default function CvReviewWorkspace({
   profileId,
@@ -44,6 +44,7 @@ export default function CvReviewWorkspace({
   const workspaceRef = useRef(null);
   const dragRef = useRef(null);
   const passageEditor = useRef(null);
+  const [highlight, setHighlight] = useState("");
   const id = useId();
   const resize = (value) => setEditorWidth(Math.min(75, Math.max(25, value)));
   const selectTab = (tab, focus = false) => {
@@ -97,6 +98,8 @@ export default function CvReviewWorkspace({
     saved: "All changes saved",
     unsaved: "Not saved yet"
   }[saveState?.status] || "Checking save status...";
+  const previewLabel = isGenerating ? "Updating preview..." : pdfError ? "Preview failed" : !pdfUrl
+    ? "Preview not rendered yet" : previewIsStale ? "Preview out of date" : "Preview up to date";
   const zoomControls = <>
     <IconButton variant="ghost" aria-label="Zoom out" disabled={!pdfUrl || zoom <= 50}
       onClick={() => setZoom((value) => value - 25)}><Minus size={16} /></IconButton>
@@ -113,8 +116,7 @@ export default function CvReviewWorkspace({
           <RefreshCw size={16} /> {pdfError ? "Retry preview" : "Update preview"}
         </Button>
         <span role="status" className="cv-workspace-preview-status" data-state={pdfError ? "error" : isGenerating ? "updating" : previewIsStale ? "stale" : "current"}>
-          {isGenerating ? "Updating preview..." : pdfError ? "Preview failed" : !pdfUrl
-            ? "Preview not rendered yet" : previewIsStale ? "Preview out of date" : "Preview up to date"}
+          {previewLabel}
         </span>
       </div>
       <div className="pdf-local-controls">
@@ -268,7 +270,11 @@ export default function CvReviewWorkspace({
           </div>
           <div id={`${id}-job-ai-panel`} className="cv-workspace-tab-panel" role="tabpanel"
             aria-labelledby={`${id}-job-ai-tab`} hidden={editorTab !== "job-ai"}>
-            <CvPassageContext.Provider value={passageEditor}>{jobAi}</CvPassageContext.Provider>
+            <CvPassageContext.Provider value={passageEditor}>
+              <CvPassageStatus.Provider value={{ saveLabel, previewLabel, revision: saveState?.savedRevision, setHighlight }}>
+                {jobAi}
+              </CvPassageStatus.Provider>
+            </CvPassageContext.Provider>
           </div>
         </div>
         <div
@@ -310,7 +316,9 @@ export default function CvReviewWorkspace({
           onLostPointerCapture={() => { dragRef.current = null; }}
         />
         <div id={`${id}-preview`} className="cv-workspace-preview" aria-label="PDF preview">
-          {typeof preview === "function" ? preview({ toolbar, zoom }) : <>{toolbar()}{preview}</>}
+          <PdfPassageHighlight.Provider value={editorTab === "job-ai" && !downloadBlocked ? highlight : ""}>
+            {typeof preview === "function" ? preview({ toolbar, zoom }) : <>{toolbar()}{preview}</>}
+          </PdfPassageHighlight.Provider>
         </div>
       </div>
     </section>
