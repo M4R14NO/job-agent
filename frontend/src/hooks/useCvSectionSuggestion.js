@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { suggestCvSection } from "../api/llm";
 
-export default function useCvSectionSuggestion({ documentId, section, text, model, lmTimeout, onAccept }) {
+export default function useCvSectionSuggestion({ documentId, section, text, model, lmTimeout, onAccept, requirement, jobQuote, experience, sourceVersion }) {
   const current = useRef({ documentId, text, version: 0 });
-  if (current.current.documentId !== documentId || current.current.text !== text) {
-    current.current = { documentId, text, version: current.current.version + 1 };
+  const context = JSON.stringify([requirement, jobQuote, experience, sourceVersion]);
+  if (current.current.documentId !== documentId || current.current.text !== text || current.current.context !== context) {
+    current.current = { documentId, text, context, version: current.current.version + 1 };
   }
   const attempt = useRef(0);
   const pending = useRef(false);
@@ -30,7 +31,7 @@ export default function useCvSectionSuggestion({ documentId, section, text, mode
   const stale = Boolean(review && review.version !== current.current.version);
   const request = async () => {
     if (pending.current) return;
-    if (!model || !text.trim()) {
+    if (!model || (!text.trim() && !experience?.trim())) {
       setError(!model ? "An AI model is required. Check backend configuration." : "Add section text first.");
       return;
     }
@@ -42,7 +43,8 @@ export default function useCvSectionSuggestion({ documentId, section, text, mode
     setReview(null);
     setEditing(false);
     try {
-      const result = await suggestCvSection({ text, section, model, lm_timeout: lmTimeout });
+      const result = await suggestCvSection({ text, section, model, lm_timeout: lmTimeout,
+        ...(requirement ? { requirement, job_quote: jobQuote, experience: experience || "" } : {}) });
       if (id !== attempt.current) return;
       if (snapshot.version !== current.current.version) {
         setError("The section changed while the suggestion was loading. Please retry.");
@@ -64,7 +66,10 @@ export default function useCvSectionSuggestion({ documentId, section, text, mode
   const accept = () => {
     const confirmed = editing ? editedText : review?.suggestion;
     if (!review || review.version !== current.current.version || !confirmed?.trim()) return;
-    onAccept(confirmed);
+    if (onAccept(confirmed) === false) {
+      setError("The source passage changed. Return to Job fit and check again.");
+      return;
+    }
     reject();
   };
   return { request, reject, accept, busy, error, review, stale, editing, setEditing, editedText, setEditedText };

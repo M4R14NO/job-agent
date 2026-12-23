@@ -17,6 +17,12 @@ than admitting unsupported qualifications. Users can edit their own wording.
 This is a wording aid, not a guarantee of semantic equivalence: the review UI
 explicitly asks the user to check facts before confirming.
 
+Job fit (#43) reuses this endpoint and review UI. Optional `requirement` and
+`job_quote` fields supply context, never evidence. Optional `experience` contains
+the user's own facts; only the selected passage and those facts expand the
+allowed source vocabulary. An empty target passage requires supplied experience.
+The job quotation alone must never authorize a new qualification.
+
 Original, proposed text and reason remain separate until Accept or Confirm edited
 text. Reject and cancellation do not change the draft. Confirmation uses the
 existing field-update callback, not an AI-specific save or preview mechanism.

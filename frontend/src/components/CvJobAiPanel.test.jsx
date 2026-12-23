@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ChakraProvider } from "@chakra-ui/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { system } from "../theme";
 import * as api from "../api/llm";
 import CvJobAiPanel from "./CvJobAiPanel";
+import CvReviewWorkspace from "./CvReviewWorkspace";
+import CvReview from "./CvReview";
 
-vi.mock("../api/llm", () => ({ checkCvRequirements: vi.fn() }));
+vi.mock("../api/llm", () => ({
+  checkCvRequirements: vi.fn(), suggestCvSection: vi.fn(), previewCvMapping: vi.fn(),
+}));
 let host, root;
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -32,6 +36,137 @@ const click = async (label) => act(async () => {
   expect(button).toBeDefined();
   button.click();
 });
+
+it.each([
+  ["Built Python APIs.", 15, 26],
+  ["\u{1F9EA}\nBuilt Python APIs.", 17, 28],
+])("opens the verified multiline passage %s without generation and accepts only that passage", async (text, start, end) => {
+  const onPassageAccept = vi.fn();
+  const cvData = { summary: text, experience: [] };
+  api.checkCvRequirements.mockResolvedValue({ requirements: [{
+    requirement: "Python", status: "weak", job_quote: "Use Python for APIs.",
+    cv_quote: "Python APIs", job_start: 0, job_end: 20, cv_start: start, cv_end: end,
+  }] });
+  api.suggestCvSection.mockResolvedValue({ suggestion: "Built APIs with Python.", reason: "Highlights Python." });
+  await mount({ cvData, onPassageAccept });
+  await click("Check requirements");
+  await click("Review wording");
+  expect(host.querySelector('[aria-label="Target passage"]').textContent).toContain("Built Python APIs.");
+  expect(api.suggestCvSection).not.toHaveBeenCalled();
+  await click("Suggest wording");
+  expect(api.suggestCvSection).toHaveBeenCalledWith(expect.objectContaining({
+    text, requirement: "Python", job_quote: "Use Python for APIs.",
+  }));
+  await click("Accept");
+  expect(onPassageAccept).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ path: ["summary"], text }),
+    "Built APIs with Python.", cvData
+  );
+});
+
+it("updates only a verified bullet through the shared editor and invalidates Job fit", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+  api.previewCvMapping.mockReturnValue(new Promise(() => {}));
+  const canonical = { profile_id: "test-cv", data: {
+    summary: "Keep summary.", experience: [{ id: "role", title: "Engineer", bullets: [
+      { id: "first", text: "Built Python APIs." }, { id: "second", text: "Keep second bullet." },
+    ] }],
+  }};
+  let before, latest;
+  api.checkCvRequirements.mockImplementation(async ({ cv_text }) => {
+    const start = Array.from(cv_text).join("").indexOf("Built Python APIs.");
+    return { requirements: [{
+      requirement: "Python", status: "weak", job_quote: "Use Python for APIs.",
+      cv_quote: "Built Python APIs.", job_start: 0, job_end: 20, cv_start: start, cv_end: start + 18,
+    }] };
+  });
+  api.suggestCvSection.mockResolvedValue({ suggestion: "Built APIs with Python.", reason: "Reorders existing evidence." });
+  function Harness() {
+    const [data, setData] = useState(canonical.data);
+    return <CvReviewWorkspace profileId="test-cv" initialEditorTab="job-ai"
+      jobAi={<CvJobAiPanel profileId="test-cv" cvData={data} selectedModel="test-model"
+        applicationContext={{ job_description: "Use Python for APIs." }} />}>
+      <CvReview workspaceMode canonical={canonical} model="test-model" templateId="awesomecv"
+        onDraftStateChange={({ payload }) => {
+          latest = payload.data;
+          setData((previous) => JSON.stringify(previous) === JSON.stringify(payload.data) ? previous : payload.data);
+        }} />
+    </CvReviewWorkspace>;
+  }
+  await act(async () => root.render(<ChakraProvider value={system}><Harness /></ChakraProvider>));
+  before = latest;
+  await click("Check requirements");
+  await click("Review wording");
+  const scope = host.querySelector('[aria-label="Target passage"]');
+  await act(async () => [...scope.querySelectorAll("button")].find((item) => item.textContent === "Suggest wording").click());
+  await click("Accept");
+  expect(latest).toEqual({
+    ...before, experience: [{ ...before.experience[0], bullets: [
+      { ...before.experience[0].bullets[0], text: "Built APIs with Python." }, before.experience[0].bullets[1],
+    ] }],
+  });
+  expect(host.textContent).toContain("Result out of date");
+});
+  it("asks for own experience and a manual target when no evidence is linked, then rejects back to the requirement", async () => {
+    vi.stubGlobal("requestAnimationFrame", (callback) => callback());
+    api.checkCvRequirements.mockResolvedValue({ requirements: [{
+      requirement: "Kubernetes", status: "not_mentioned", job_quote: "Use Python for APIs.",
+      cv_quote: null, job_start: 0, job_end: 20, cv_start: null, cv_end: null,
+    }] });
+    api.suggestCvSection.mockResolvedValue({ suggestion: "Built Python APIs with Kubernetes.", reason: "Uses own experience." });
+    const onPassageAccept = vi.fn();
+    await mount({ cvData: { summary: "Built Python APIs." }, onPassageAccept });
+    await click("Check requirements");
+    const details = host.querySelector(".cv-requirement-list details");
+    details.open = true;
+    await click("Review wording");
+    expect(host.querySelector('[aria-label="Choose section"]').value).toBe("");
+    expect(host.querySelector('[aria-label="Add your experience"]')).not.toBeNull();
+    await act(async () => {
+      const select = host.querySelector('[aria-label="Choose section"]');
+      select.value = "summary";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(host.querySelector('[aria-label="Target passage"]').textContent).not.toContain("Suggest wording");
+    await act(async () => {
+      const input = host.querySelector('[aria-label="Add your experience"]');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(input, "Built APIs with Kubernetes.");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click("Suggest wording");
+    expect(api.suggestCvSection).toHaveBeenCalledWith(expect.objectContaining({ experience: "Built APIs with Kubernetes." }));
+    await click("Reject");
+    expect(host.querySelector('[aria-label="Target passage"]')).toBeNull();
+    expect(details.open).toBe(true);
+    expect(document.activeElement).toBe(details.querySelector("summary"));
+    expect(onPassageAccept).not.toHaveBeenCalled();
+  });
+
+  it("requires manual selection for cross-field evidence and blocks a late proposal after source edits", async () => {
+    api.checkCvRequirements.mockResolvedValue({ requirements: [{
+      requirement: "Python", status: "weak", job_quote: "Use Python for APIs.",
+      cv_quote: "Built Python APIs.", job_start: 0, job_end: 20, cv_start: 0, cv_end: 18,
+    }] });
+    let resolve;
+    api.suggestCvSection.mockReturnValue(new Promise((done) => { resolve = done; }));
+    const onPassageAccept = vi.fn();
+    await mount({ cvData: { summary: "Built Python APIs." }, onPassageAccept });
+    await click("Check requirements");
+    await click("Review wording");
+    expect(host.querySelector('[aria-label="Choose section"]').value).toBe("");
+    await act(async () => {
+      const select = host.querySelector('[aria-label="Choose section"]');
+      select.value = "summary";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click("Suggest wording");
+    await mount({ cvData: { summary: "My newer text." }, onPassageAccept });
+    await mount({ cvData: { summary: "Built Python APIs." }, onPassageAccept });
+    await act(async () => resolve({ suggestion: "Built APIs with Python.", reason: "Late response." }));
+    expect(host.textContent).toContain("Source changed.");
+    expect(host.textContent).not.toContain("Late response.");
+    expect(onPassageAccept).not.toHaveBeenCalled();
+  });
 
 it("checks only on demand using current CV edits and marks the result outdated after an edit", async () => {
   api.checkCvRequirements.mockResolvedValue({ requirements: [{
@@ -145,6 +280,25 @@ it("marks an in-flight result outdated if the job changes and prevents duplicate
   }] }));
   expect(host.textContent).toContain("Result out of date");
   expect(api.checkCvRequirements).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the previous evidence read-only while a replacement check is pending", async () => {
+  const result = { requirements: [{
+    requirement: "Python", status: "weak", job_quote: "Use Python for APIs.",
+    cv_quote: "Built Python APIs.", job_start: 0, job_end: 20, cv_start: 9, cv_end: 27,
+  }] };
+  let resolve;
+  api.checkCvRequirements.mockResolvedValueOnce(result)
+    .mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+  await mount({ cvData: { summary: "Built Python APIs." }, onPassageAccept: vi.fn() });
+  await click("Check requirements");
+  await click("Check requirements");
+  await click("Review wording");
+  expect(host.querySelector('[aria-label="Target passage"]')).toBeNull();
+  await act(async () => resolve(result));
+  await click("Review wording");
+  expect(host.querySelector('[aria-label="Choose section"]').value).toBe("summary");
+  expect(api.suggestCvSection).not.toHaveBeenCalled();
 });
 
 it("locates source lines correctly when a job description contains emoji", async () => {

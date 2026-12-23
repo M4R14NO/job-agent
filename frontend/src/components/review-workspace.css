@@ -444,6 +444,12 @@
   font: inherit;
 }
 
+.cv-requirement-target { min-width: 0; display: grid; gap: 12px; overflow-wrap: anywhere; }
+.cv-requirement-target [hidden] { display: none; }
+.cv-requirement-list[hidden] { display: none; }
+.cv-requirement-target select, .cv-requirement-target textarea { width: 100%; min-height: 44px; font-size: 16px; }
+.cv-requirement-target blockquote { margin: 0; white-space: pre-wrap; border-left: 3px solid var(--chakra-colors-workspace-border); padding-left: 12px; }
+
 .cv-workspace-job-ai summary {
   cursor: pointer;
   display: flex;
