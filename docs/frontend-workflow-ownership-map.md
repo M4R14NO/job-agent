@@ -120,6 +120,21 @@ Required invariants:
     name. It cannot overwrite the source. Branch-review delegates its exact
     `Adapt CV to new job` action to the shared wizard; opening or switching tabs
     never runs adaptation.
+- `frontend/src/components/CvRequirementCheck.jsx` and
+  `frontend/src/hooks/useCvRequirementCheck.js`
+  - Shared, on-demand Job fit check in all three workspace paths. Uses the
+    current edited canonical data, not the original CV text or saved revision.
+    The flow views pass the active document's draft through explicit `cvData`.
+  - Read-only `POST /cv/check-requirements` compares explicit job requirements
+    with CV passages. The backend service validates every quotation against the
+    exact submitted sources and returns Unicode-code-point offsets. Invalid or
+    empty evidence is a retryable error, never a fabricated quotation.
+  - Supported / Weak evidence / Not mentioned describe evidence, not ability.
+    Input edits (including during a request) mark the captured result outdated;
+    checking, switching tabs and retrying never adapt, save or render the CV.
+  - Native disclosures expose job/CV quotations and source lines in single
+    responsive blocks, with a touch-accessible Back to requirements action.
+    Missing job description, CV content or model is named before a request.
 - `frontend/src/components/PdfPreview.jsx`
   - Renders all pages with local PDF.js assets instead of relying on a browser PDF plugin. Each preview URL owns a separate render task, destroyed on replacement.
   - Zoom is relative to the available page width (100% fits). Resizing or zooming redraws the loaded PDF at display density without a new backend request.

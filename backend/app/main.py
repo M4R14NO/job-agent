@@ -36,6 +36,8 @@ from .schemas.search import (
     ScoreJobsRequest,
 )
 from .schemas.auth import AuthStatusResponse, LoginRequest
+from .schemas.requirement_check import RequirementCheckRequest, RequirementCheckResponse
+from .services.requirement_check_service import check_requirements
 from .services.cv_mappers import get_deterministic_mapper, get_llm_mapper
 from .services.cv_service import (
     ALLOWED_DOC_TYPES,
@@ -644,6 +646,33 @@ def parse_cv(
     except RuntimeError as exc:
         raise _runtime_error_response(exc) from exc
     return CvParseResponse(schema_version=CANONICAL_SCHEMA_VERSION, data=data)
+
+
+@app.post("/cv/check-requirements", response_model=RequirementCheckResponse)
+def check_cv_requirements(
+    payload: RequirementCheckRequest,
+    _current_user: str = Depends(require_authenticated_user),
+) -> RequirementCheckResponse:
+    for value, label in (
+        (payload.job_description, "Job description"),
+        (payload.cv_text, "CV"),
+        (payload.model, "Model"),
+    ):
+        if not value.strip():
+            raise HTTPException(status_code=400, detail=f"{label} is required")
+    try:
+        return check_requirements(
+            job_description=payload.job_description, cv_text=payload.cv_text,
+            model=payload.model, lm_timeout=payload.lm_timeout,
+        )
+    except RuntimeError as exc:
+        raise _lmstudio_error_response(str(exc)) from exc
+    except ValueError as exc:
+        logger.warning(
+            "Requirement check rejected unverifiable model output",
+            extra=build_pii_safe_log_extra(error=exc),
+        )
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 @app.post("/cv/validate")

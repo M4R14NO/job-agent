@@ -921,6 +921,7 @@ export default function App() {
   const switchActionLabel = activeJobAction === "cover" ? "Switch to CV generation" : "Switch to Cover letter";
 
   const jobSearchCreateCvWorkflowViewModel = {
+    cvDraftState,
     onLmTimeoutChange: setLmTimeout,
     handleBackToResults,
     selectedJob,
@@ -1013,6 +1014,7 @@ export default function App() {
   };
 
   const createCvViewModel = {
+    cvDraftState,
     onLmTimeoutChange: setLmTimeout,
     onBackToLibrary: () => { handleSetView("create"); setCreateMode("advanced"); setLibraryRequest((value) => value + 1); },
     libraryRequest,
