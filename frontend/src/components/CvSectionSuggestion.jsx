@@ -11,7 +11,7 @@ export default function CvSectionSuggestion(props) {
   return (
     <section className="cv-section-suggestion" aria-label={`AI suggestion · ${props.section}`}>
       {!review && (
-        <button type="button" className="secondary" onClick={request}
+        <button type="button" className="llm-action-button" onClick={request}
           disabled={busy || (!props.text.trim() && !props.experience?.trim()) || !props.model}>
           <Sparkles size={16} aria-hidden="true" />
           {busy ? "Requesting suggestion…" : error ? "Retry suggestion" : "Suggest wording"}
@@ -47,7 +47,7 @@ export default function CvSectionSuggestion(props) {
             {!editing && <button type="button" className="secondary" onClick={() => setEditing(true)}
               disabled={stale}>Edit</button>}
             <button type="button" className="secondary" onClick={() => { reject(); props.onReject?.(); }}>Reject</button>
-            {stale && <button type="button" className="secondary" onClick={request}>Retry suggestion</button>}
+            {stale && <button type="button" className="llm-action-button" onClick={request}>Retry suggestion</button>}
           </div>
         </div>
       )}

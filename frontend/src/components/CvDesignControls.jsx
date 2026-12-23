@@ -93,7 +93,7 @@ export default function CvDesignControls({
             }} />
         </label>
         {isUploadingProfileImage && <p role="status">Uploading photo...</p>}
-        {hasProfileImage && onClearProfileImage && <Button variant="outline"
+        {hasProfileImage && onClearProfileImage && <Button variant="ghost" colorPalette="red"
           disabled={disabled || isUploadingProfileImage} onClick={onClearProfileImage}>Remove photo</Button>}
         {imageStatus && <p role="status">{imageStatus}</p>}
       </div>}

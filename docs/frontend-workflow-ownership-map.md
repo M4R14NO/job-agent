@@ -10,6 +10,11 @@ It reflects:
 - Recent committed refactors (W1 state machine, workflow contract, search controller, search mappers).
 - New utility split in profile domain (id, context, payload helpers).
 
+## Shared action styles
+
+- [styles.css](../frontend/src/styles.css) shares action metrics between Chakra and native controls using the [workspace theme](../frontend/src/theme.js). Use Chakra `Button` (blue solid, outline, ghost or red ghost) and `IconButton` with an accessible name. Native equivalents are `primary`, `secondary`, `ghost`, `btn-danger` and `icon-button`. Use `llm-action-button` for suggestions; primary generation actions stay blue.
+- Use 14px semibold labels, 16px icons, an 8px gap and the shared radius. Default targets are at least 44px square. Reserve `btn-sm` for compact desktop toolbars (36px minimum on fine pointers). Keep navigation, tabs and selection cards distinct from actions.
+
 ## Composition root
 - `frontend/src/App.jsx`
   - Role: composition and wiring across domains.

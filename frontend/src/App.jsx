@@ -1120,7 +1120,7 @@ export default function App() {
             required
           />
           {authError ? <div className="auth-error">{authError}</div> : null}
-          <button type="submit" disabled={isAuthSubmitting}>
+          <button type="submit" className="primary" disabled={isAuthSubmitting}>
             {isAuthSubmitting ? "Signing in..." : "Sign in"}
           </button>
         </form>

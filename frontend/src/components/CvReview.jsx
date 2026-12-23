@@ -1974,7 +1974,7 @@ export default function CvReview({
                     {renderItemDragHandle("preview:skills", idx)}
                     <strong>Skill {idx + 1}</strong>
                   </div>
-                  <button type="button" className="ghost" onClick={() => removePreviewListItem("skills", idx)}>
+                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("skills", idx)}>
                     Remove
                   </button>
                 </div>
@@ -2015,7 +2015,7 @@ export default function CvReview({
                     {renderItemDragHandle("preview:languages", idx)}
                     <strong>Language {idx + 1}</strong>
                   </div>
-                  <button type="button" className="ghost" onClick={() => removePreviewListItem("languages", idx)}>
+                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("languages", idx)}>
                     Remove
                   </button>
                 </div>
@@ -2056,7 +2056,7 @@ export default function CvReview({
                     {renderItemDragHandle("preview:interests", idx)}
                     <strong>Interest {idx + 1}</strong>
                   </div>
-                  <button type="button" className="ghost" onClick={() => removePreviewListItem("interests", idx)}>
+                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("interests", idx)}>
                     Remove
                   </button>
                 </div>
@@ -2085,7 +2085,7 @@ export default function CvReview({
                     {renderItemDragHandle("preview:experience", idx)}
                     <strong>Role {idx + 1}</strong>
                   </div>
-                  <button type="button" className="ghost" onClick={() => removePreviewListItem("experience", idx)}>
+                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("experience", idx)}>
                     Remove
                   </button>
                 </div>
@@ -2148,7 +2148,7 @@ export default function CvReview({
                     {renderItemDragHandle("preview:volunteer", idx)}
                     <strong>Volunteer {idx + 1}</strong>
                   </div>
-                  <button type="button" className="ghost" onClick={() => removePreviewListItem("volunteer", idx)}>
+                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("volunteer", idx)}>
                     Remove
                   </button>
                 </div>
@@ -2211,7 +2211,7 @@ export default function CvReview({
                     {renderItemDragHandle("preview:honors", idx)}
                     <strong>Honor {idx + 1}</strong>
                   </div>
-                  <button type="button" className="ghost" onClick={() => removePreviewListItem("honors", idx)}>
+                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("honors", idx)}>
                     Remove
                   </button>
                 </div>
@@ -2266,7 +2266,7 @@ export default function CvReview({
                     {renderItemDragHandle("preview:certificates", idx)}
                     <strong>Certificate {idx + 1}</strong>
                   </div>
-                  <button type="button" className="ghost" onClick={() => removePreviewListItem("certificates", idx)}>
+                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("certificates", idx)}>
                     Remove
                   </button>
                 </div>
@@ -2321,7 +2321,7 @@ export default function CvReview({
                     {renderItemDragHandle("preview:writing", idx)}
                     <strong>Writing {idx + 1}</strong>
                   </div>
-                  <button type="button" className="ghost" onClick={() => removePreviewListItem("writings", idx)}>
+                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("writings", idx)}>
                     Remove
                   </button>
                 </div>
@@ -2384,7 +2384,7 @@ export default function CvReview({
                     {renderItemDragHandle("preview:education", idx)}
                     <strong>Education {idx + 1}</strong>
                   </div>
-                  <button type="button" className="ghost" onClick={() => removePreviewListItem("education", idx)}>
+                  <button type="button" className="btn-danger" onClick={() => removePreviewListItem("education", idx)}>
                     Remove
                   </button>
                 </div>
@@ -2686,7 +2686,7 @@ export default function CvReview({
                     {typeof onClearProfileImage === "function" ? (
                       <button
                         type="button"
-                        className="ghost"
+                        className="btn-danger"
                         onClick={onClearProfileImage}
                       >
                         Remove
@@ -2784,7 +2784,7 @@ export default function CvReview({
                 <div className="inline-actions">
                   <button type="button" className="ghost" onClick={() => moveListItem("experience", index, "up")}>Up</button>
                   <button type="button" className="ghost" onClick={() => moveListItem("experience", index, "down")}>Down</button>
-                  <button type="button" className="ghost" onClick={() => removeListItem("experience", index)}>Remove</button>
+                  <button type="button" className="btn-danger" onClick={() => removeListItem("experience", index)}>Remove</button>
                 </div>
               </div>
               <div className="field-grid">
@@ -2857,7 +2857,7 @@ export default function CvReview({
                 <div className="inline-actions">
                   <button type="button" className="ghost" onClick={() => moveListItem("education", index, "up")}>Up</button>
                   <button type="button" className="ghost" onClick={() => moveListItem("education", index, "down")}>Down</button>
-                  <button type="button" className="ghost" onClick={() => removeListItem("education", index)}>Remove</button>
+                  <button type="button" className="btn-danger" onClick={() => removeListItem("education", index)}>Remove</button>
                 </div>
               </div>
               <div className="field-grid">
@@ -2923,7 +2923,7 @@ export default function CvReview({
                 <div className="inline-actions">
                   <button type="button" className="ghost" onClick={() => moveListItem("skills", index, "up")}>Up</button>
                   <button type="button" className="ghost" onClick={() => moveListItem("skills", index, "down")}>Down</button>
-                  <button type="button" className="ghost" onClick={() => removeListItem("skills", index)}>Remove</button>
+                  <button type="button" className="btn-danger" onClick={() => removeListItem("skills", index)}>Remove</button>
                 </div>
               </div>
               <div className="field-grid">
@@ -2988,7 +2988,7 @@ export default function CvReview({
                 <div className="inline-actions">
                   <button type="button" className="ghost" onClick={() => moveListItem("volunteer", index, "up")}>Up</button>
                   <button type="button" className="ghost" onClick={() => moveListItem("volunteer", index, "down")}>Down</button>
-                  <button type="button" className="ghost" onClick={() => removeListItem("volunteer", index)}>Remove</button>
+                  <button type="button" className="btn-danger" onClick={() => removeListItem("volunteer", index)}>Remove</button>
                 </div>
               </div>
               <div className="field-grid">
@@ -3054,7 +3054,7 @@ export default function CvReview({
                 <div className="inline-actions">
                   <button type="button" className="ghost" onClick={() => moveListItem("languages", index, "up")}>Up</button>
                   <button type="button" className="ghost" onClick={() => moveListItem("languages", index, "down")}>Down</button>
-                  <button type="button" className="ghost" onClick={() => removeListItem("languages", index)}>Remove</button>
+                  <button type="button" className="btn-danger" onClick={() => removeListItem("languages", index)}>Remove</button>
                 </div>
               </div>
               <div className="field-grid">
@@ -3105,7 +3105,7 @@ export default function CvReview({
                 <div className="inline-actions">
                   <button type="button" className="ghost" onClick={() => moveListItem("interests", index, "up")}>Up</button>
                   <button type="button" className="ghost" onClick={() => moveListItem("interests", index, "down")}>Down</button>
-                  <button type="button" className="ghost" onClick={() => removeListItem("interests", index)}>Remove</button>
+                  <button type="button" className="btn-danger" onClick={() => removeListItem("interests", index)}>Remove</button>
                 </div>
               </div>
               <input value={entry.name} onChange={(e) => updateListItem("interests", index, { name: e.target.value })} />
@@ -3147,7 +3147,7 @@ export default function CvReview({
                 <div className="inline-actions">
                   <button type="button" className="ghost" onClick={() => moveListItem("awards", index, "up")}>Up</button>
                   <button type="button" className="ghost" onClick={() => moveListItem("awards", index, "down")}>Down</button>
-                  <button type="button" className="ghost" onClick={() => removeListItem("awards", index)}>Remove</button>
+                  <button type="button" className="btn-danger" onClick={() => removeListItem("awards", index)}>Remove</button>
                 </div>
               </div>
               <div className="field-grid">
@@ -3202,7 +3202,7 @@ export default function CvReview({
                 <div className="inline-actions">
                   <button type="button" className="ghost" onClick={() => moveListItem("certificates", index, "up")}>Up</button>
                   <button type="button" className="ghost" onClick={() => moveListItem("certificates", index, "down")}>Down</button>
-                  <button type="button" className="ghost" onClick={() => removeListItem("certificates", index)}>Remove</button>
+                  <button type="button" className="btn-danger" onClick={() => removeListItem("certificates", index)}>Remove</button>
                 </div>
               </div>
               <div className="field-grid">
@@ -3257,7 +3257,7 @@ export default function CvReview({
                 <div className="inline-actions">
                   <button type="button" className="ghost" onClick={() => moveListItem("publications", index, "up")}>Up</button>
                   <button type="button" className="ghost" onClick={() => moveListItem("publications", index, "down")}>Down</button>
-                  <button type="button" className="ghost" onClick={() => removeListItem("publications", index)}>Remove</button>
+                  <button type="button" className="btn-danger" onClick={() => removeListItem("publications", index)}>Remove</button>
                 </div>
               </div>
               <div className="field-grid">

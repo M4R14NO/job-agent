@@ -30,7 +30,7 @@ export default function CvSectionControls({ groups, labels, hiddenSections, onAd
   return (
     <div className="workspace-section-controls">
       <details className="workspace-add-section">
-        <summary><Plus size={16} /> Add section <ChevronRight size={14} /></summary>
+        <summary className="secondary"><Plus size={16} /> Add section <ChevronRight size={14} /></summary>
         <div className="workspace-section-add-list">
           <p className="helper">Each supported section can appear once. Existing content is kept when hidden.</p>
           {hiddenSections.length ? hiddenSections.map((key) => (
@@ -40,7 +40,7 @@ export default function CvSectionControls({ groups, labels, hiddenSections, onAd
         </div>
       </details>
       <details className="workspace-organize-sections">
-        <summary><ListOrdered size={16} /> Organize sections <ChevronRight size={14} /></summary>
+        <summary className="secondary"><ListOrdered size={16} /> Organize sections <ChevronRight size={14} /></summary>
         <p className="helper">
           Use the drag handle or Move up/down buttons. Personal information stays first.
           {groups.length > 1 ? " Sections stay in their template column; Contact stays first in the sidebar." : ""}

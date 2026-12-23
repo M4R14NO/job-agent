@@ -393,6 +393,11 @@
   display: none;
 }
 
+.cv-job-actions {
+  display: grid;
+  gap: var(--action-gap);
+}
+
 .cv-workspace-job-ai :is(button, summary, input, select, textarea) {
   min-height: 44px;
   min-width: 44px;
@@ -993,7 +998,7 @@
 .workspace-section-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--action-gap);
   min-width: 0;
 }
 
@@ -1007,16 +1012,7 @@
 }
 
 .workspace-section-controls summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px;
-  border: 1px solid var(--chakra-colors-workspace-border);
-  border-radius: 8px;
-  cursor: pointer;
   list-style: none;
-  color: var(--chakra-colors-workspace-ink);
 }
 
 .workspace-section-controls summary::-webkit-details-marker {
@@ -1031,21 +1027,6 @@
 .workspace-section-order-row:focus {
   outline: 2px solid var(--chakra-colors-workspace-accent);
   outline-offset: -2px;
-}
-
-.workspace-section-controls button {
-  min-height: 44px;
-  min-width: 44px;
-  border: 0;
-  border-radius: 8px;
-  box-shadow: none;
-  background: transparent;
-  color: var(--chakra-colors-workspace-ink);
-}
-
-.workspace-section-controls button:hover:not(:disabled) {
-  background: var(--chakra-colors-workspace-subtle);
-  box-shadow: none;
 }
 
 .workspace-section-add-list {
@@ -1216,7 +1197,6 @@
   order: 6;
 }
 
-.cv-workspace .llm-action-button,
 .cv-workspace .preview-edit-button,
 .cv-workspace .preview-visibility-button,
 .cv-workspace .section-collapse-button {
@@ -1224,14 +1204,6 @@
   color: var(--chakra-colors-workspace-ink);
   border: 1px solid var(--chakra-colors-workspace-border);
   box-shadow: none;
-}
-
-.cv-workspace .llm-action-button::before {
-  display: none;
-}
-
-.cv-workspace button:hover:not(:disabled) {
-  transform: none;
 }
 
 .cv-workspace-mobile-switch {
