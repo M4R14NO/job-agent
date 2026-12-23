@@ -3,6 +3,7 @@ import { Button } from "@chakra-ui/react";
 import { BriefcaseBusiness, CalendarDays, ChevronDown, FileText, Settings2, Sparkles } from "lucide-react";
 import { buildNextVersionedProfileId } from "../workflow/profiles/profileIdUtils";
 import CvRequirementCheck from "./CvRequirementCheck";
+import CvCoverLetter from "./CvCoverLetter";
 import CvPassageContext from "./CvPassageContext";
 
 const STATUSES = [
@@ -12,7 +13,7 @@ const STATUSES = [
 ];
 
 export default function CvJobAiPanel({
-  profileId, cvData, profiles = [], applicationContext = {}, onApplicationContextChange,
+  profileId, cvData, outputLanguage, profiles = [], applicationContext = {}, onApplicationContextChange,
   resumeText = "", onResumeTextChange, selectedModel, lmTimeout, onLmTimeoutChange,
   saveState, onCreateTailoredCopy, onAdapt, adaptationDisabled, busy, error, onPassageAccept
 }) {
@@ -93,6 +94,8 @@ export default function CvJobAiPanel({
         </label>
       </details>
     </section>
+    <CvCoverLetter profileId={profileId} cvData={cvData} job={context} outputLanguage={outputLanguage}
+      model={selectedModel} lmTimeout={lmTimeout} />
     <CvRequirementCheck key={profileId} documentId={profileId} cvData={cvData} jobDescription={context.job_description || ""}
       onPassageAccept={onPassageAccept || (passageEditor ? (...args) => passageEditor.current?.accept(...args) ?? false : undefined)}
       model={selectedModel} lmTimeout={lmTimeout} />

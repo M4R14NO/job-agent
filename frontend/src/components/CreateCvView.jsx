@@ -102,6 +102,7 @@ export default function CreateCvView({ viewModel }) {
       previewIsStale={previewIsStale}
       pdfError={pdfError}
       jobAi={<CvJobAiPanel
+        outputLanguage={cvOutputLanguage || cvReview?.outputLanguage}
         key={cvReview?.canonical?.profile_id}
         profileId={cvReview?.canonical?.profile_id}
         cvData={cvDraftState?.sourceProfileId && cvDraftState.sourceProfileId === cvReview?.canonical?.profile_id

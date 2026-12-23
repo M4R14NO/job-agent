@@ -1,16 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { checkCvRequirements } from "../api/llm";
-
-function cvSource(value, path = "") {
-  if (typeof value === "string") return value.trim() ? [`${path}: ${value}`] : [];
-  if (Array.isArray(value)) return value.flatMap((item, index) => cvSource(item, `${path}[${index + 1}]`));
-  if (value && typeof value === "object") {
-    return Object.entries(value)
-      .filter(([key]) => !["id", "profile_image", "icon", "icon_candidates"].includes(key))
-      .flatMap(([key, item]) => cvSource(item, path ? `${path}.${key}` : key));
-  }
-  return [];
-}
+import { cvSource } from "../workflow/cvPassages";
 
 export default function useCvRequirementCheck({ cvData, jobDescription = "", model, lmTimeout, onPassageAccept }) {
   const cvText = cvSource(cvData).join("\n");

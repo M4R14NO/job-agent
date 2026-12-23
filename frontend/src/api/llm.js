@@ -99,17 +99,22 @@ export async function fetchModels() {
   return data.default_model;
 }
 
-export async function generateCoverLetter(payload) {
-  const response = await apiFetch("/cover-letter", {
-    method: "POST",
+async function coverLetterRequest(path, method, payload, signal) {
+  const response = await apiFetch(path, {
+    method, signal,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   });
   await assertOk(response, "Cover letter request failed");
 
   const data = await response.json();
-  return data.cover_letter ?? "";
+  if (typeof data.cover_letter !== "string") throw new Error("Invalid cover letter response.");
+  return data.cover_letter;
 }
+
+export const generateCoverLetter = (payload, signal) => coverLetterRequest("/cover-letter", "POST", payload, signal);
+export const loadCoverLetter = (context, signal) => coverLetterRequest("/cover-letter/draft", "POST", context, signal);
+export const saveCoverLetter = (payload) => coverLetterRequest("/cover-letter/draft", "PUT", payload);
 
 function getFilenameFromDisposition(header) {
   if (!header) return "cv.pdf";

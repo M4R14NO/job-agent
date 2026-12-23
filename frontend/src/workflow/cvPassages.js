@@ -1,3 +1,14 @@
+export function cvSource(value, path = "") {
+  if (typeof value === "string") return value.trim() ? [`${path}: ${value}`] : [];
+  if (Array.isArray(value)) return value.flatMap((item, index) => cvSource(item, `${path}[${index + 1}]`));
+  if (value && typeof value === "object") {
+    return Object.entries(value)
+      .filter(([key]) => !["id", "profile_image", "icon", "icon_candidates"].includes(key))
+      .flatMap(([key, item]) => cvSource(item, path ? `${path}.${key}` : key));
+  }
+  return [];
+}
+
 export function cvPassages(data, path = []) {
   if (typeof data === "string") {
     const key = path.at(-1);
