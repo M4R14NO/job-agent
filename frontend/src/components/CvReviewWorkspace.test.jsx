@@ -280,10 +280,14 @@ describe("shared review workspace", () => {
     expect(markup).toMatch(/role="tab"[^>]*>Job &amp; AI/);
     expect(markup).toContain("AI Engineer");
     expect(markup).toContain("Applied");
-    expect(markup).toContain('aria-label="Job description"');
+    expect(markup).toContain("Edit");
+    expect(markup).toContain("Add a job description");
+    expect(markup).not.toContain("Open cover letter");
+    expect(markup).not.toContain("Check requirements");
     expect(markup).toContain("Original CV text");
     expect(markup).toContain("Advanced AI settings");
-    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Create tailored copy/);
+    const copyButton = markup.split("<button").find((part) => part.includes("Create tailored copy"));
+    expect(copyButton).toMatch(/^[^>]*disabled=""/);
     expect(markup).not.toContain("Tailor CV with AI");
   });
 
@@ -301,7 +305,7 @@ describe("shared review workspace", () => {
       cvReview: { canonical: profile, templateId: "awesomecv" },
       onApplicationContextChange: () => {}
     });
-    expect(markup).toContain("No job linked to this CV.");
+    expect(markup).toContain("Which job is this CV for?");
     expect(markup).toContain("Add job description");
     expect(markup).toContain("Select a saved job");
   });

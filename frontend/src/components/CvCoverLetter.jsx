@@ -17,12 +17,10 @@ export default function CvCoverLetter({ profileId, cvData, job, outputLanguage, 
   const missing = [!resume && "CV content", !language && "output language", !model && "AI model"].filter(Boolean);
   const target = [context.job_title, context.company].filter(Boolean).join(" · ") || context.job_description.slice(0, 100);
   return <section aria-label="Cover letter">
-    <h2><Mail size={18} aria-hidden="true" />Cover letter</h2>
-    {!profileId && <p>Save a CV first.</p>}
-    {!context.job_description.trim() && <p>Add a job description first.</p>}
     <Button variant="outline" disabled={!profileId || !context.job_description.trim()} onClick={() => setOpen(true)}>
-      Open cover letter
+      <Mail size={16} aria-hidden="true" />Open cover letter
     </Button>
+    {!profileId && <p>Save a CV first.</p>}
     {open && <LetterEditor key={JSON.stringify(context)} context={context} target={target} language={language}
       model={model} lmTimeout={lmTimeout} resume={resume} missing={missing} onClose={() => setOpen(false)} />}
   </section>;

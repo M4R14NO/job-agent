@@ -48,10 +48,10 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
     setExperience("");
     setSelection({ item, source: captureSource() });
   };
-  return <section aria-label="Job fit" className="cv-requirement-check">
-    <h2><ListChecks size={18} aria-hidden="true" />Job fit</h2>
-    <p>Evidence in this CV, not a score of your abilities. Missing evidence does not mean a missing skill.</p>
-    <Button variant="outline" onClick={check} disabled={Boolean(selection) || busy || missing.length > 0}>
+  if (!jobDescription.trim() && !result) return null;
+  return <section aria-label="Job fit" className="cv-requirement-check" hidden={!jobDescription.trim()}>
+    <Button colorPalette="blue" onClick={check} disabled={Boolean(selection) || busy || missing.length > 0}>
+      <ListChecks size={16} aria-hidden="true" />
       {busy ? "Checking requirements..." : error || result?.complete === false ? "Retry requirement check" : "Check requirements"}
     </Button>
     {missing.length > 0 && <p role="status">Add {missing.join(" and ")} before checking requirements.</p>}
@@ -59,6 +59,7 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
     {error && <p role="alert">{error}</p>}
     {stale && <p role="status" className="cv-requirement-stale">Result out of date. Job description or CV content changed. Check again; evidence below belongs to the previous source.</p>}
     {result && <>
+      <p>Evidence in this CV, not a score of your abilities. Missing evidence does not mean a missing skill.</p>
       {result.complete === false && <p role="alert" className="cv-requirement-stale">
         <strong>Incomplete requirement check: {result.rejected_count} model {result.rejected_count === 1 ? "row" : "rows"} could not be verified.</strong>{" "}
         {result.warning} Valid requirements are shown below. Retry to check again.

@@ -402,13 +402,32 @@
   min-width: 0;
 }
 
+.cv-workspace-job-ai section[hidden],
 .cv-workspace-job-ai details:not([open]) > :not(summary) {
   display: none;
 }
 
 .cv-job-actions {
   display: grid;
+  text-align: center;
+  padding-block: 20px;
   gap: var(--action-gap);
+}
+
+.cv-job-actions h2 {
+  justify-content: center;
+}
+
+.cv-job-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--action-gap);
+}
+
+.cv-workspace-job-ai :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
 }
 
 .cv-workspace-job-ai :is(button, summary) {
@@ -592,10 +611,15 @@
 }
 
 .cv-target-job-summary {
-  border-left: 3px solid var(--chakra-colors-workspace-accent);
-  padding: 8px 12px;
-  background: var(--chakra-colors-workspace-canvas);
-  border-radius: 0 8px 8px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--action-gap);
+}
+
+.cv-workspace-job-ai .cv-target-job-summary button {
+  width: auto;
+  flex-shrink: 0;
 }
 
 .cv-workspace-job-ai h2 {
