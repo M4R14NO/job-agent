@@ -10,4 +10,6 @@ it("recommends only distinct evidence, not the first or a tied role", () => {
   expect(suggest("Python model training")).toMatchObject({ path: ["experience", 1, "bullets"] });
   data.experience.push(data.experience[1]);
   expect(suggest("Python model training at Acme Labs")).toBeNull();
+  const { placements } = guidedPlacements(data, {}, { requirement: "ML" }, "");
+  expect(new Set(placements.map((item) => item.label)).size).toBe(placements.length);
 });

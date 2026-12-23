@@ -24,6 +24,17 @@ export default function CvRequirementGuide({
   const { placements, suggested } = guidedPlacements(cvData, result, item, notes);
   const target = placements.find((entry) => entry.sourcePath === path);
   const needsNotes = !target?.text.trim() && !notes.trim();
+  const option = (entry) => <button type="button" key={entry.sourcePath}
+    aria-pressed={target === entry} onClick={() => setPath(entry.sourcePath)}>
+    <strong>{entry === suggested && "Suggested · "}{entry.kind ? "" : "Rewrite · "}{entry.label}</strong>
+    <span>{entry.kind ? "Keep all existing entries" : entry.text || "Empty passage"}</span>
+  </button>;
+  const groups = [
+    ["Work experience", placements.filter((entry) => entry.kind === "bullet")],
+    ["Skills", placements.filter((entry) => entry.kind === "skill")],
+    ["Summary", placements.filter((entry) => entry.path[0] === "summary")],
+    ["Rewrite existing text", placements.filter((entry) => !entry.kind && entry.path[0] !== "summary")]
+  ];
   const placement = (reviewing) => <>
     <Steps current={reviewing ? 3 : 2} />
     {!reviewing && <>
@@ -31,11 +42,15 @@ export default function CvRequirementGuide({
       <strong>Where should this appear?</strong>
       {!suggested && <p>Choose a location manually. No unique match was found.</p>}
       <div className="cv-guide-options">
-        {placements.map((entry) => <button type="button" key={entry.sourcePath}
-          aria-pressed={target === entry} onClick={() => setPath(entry.sourcePath)}>
-          <strong>{entry === suggested && "Suggested · "}{entry.kind ? "" : "Rewrite · "}{entry.label}</strong>
-          <span>{entry.kind ? "Keep all existing entries" : entry.text || "Empty passage"}</span>
-        </button>)}
+        {suggested && option(suggested)}
+        {groups.map(([label, entries]) => {
+          const others = entries.filter((entry) => entry !== suggested);
+          if (others.length < 2) return others.map(option);
+          return <details key={label} open={others.includes(target)}>
+            <summary>{label} ({others.length}) · {others.includes(target) ? "Selected" : "Choose"}</summary>
+            {others.map(option)}
+          </details>;
+        })}
       </div>
       {!placements.length && <p role="alert">Add a summary or work experience in Content first.</p>}
       {target && <p>{target.label} · {target.kind ? "Adds a new entry" : "Replaces this text"} only after you confirm.</p>}

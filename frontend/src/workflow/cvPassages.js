@@ -18,7 +18,7 @@ export function cvPassages(data, path = [], root = data) {
     if (!editable) return [];
     const sourcePath = path.map((part, index) => typeof part === "number" ? `[${part + 1}]` : `${index ? "." : ""}${part}`).join("");
     const sectionLabel = section.charAt(0).toUpperCase() + section.slice(1);
-    const entry = typeof path[1] === "number" ? ` · ${entryName(root[section][path[1]], path[1])}` : "";
+    const entry = typeof path[1] === "number" ? ` · ${entryName(root[section], path[1])}` : "";
     const bullet = path.includes("bullets") ? ` · Bullet ${path[path.indexOf("bullets") + 1] + 1}` : "";
     const skill = path.at(-2) === "items" ? ` · Skill ${key + 1}` : "";
     return [{ path, sourcePath, text: data, label: `${sectionLabel}${entry}${bullet}${skill}` }];
@@ -28,9 +28,10 @@ export function cvPassages(data, path = [], root = data) {
   return [];
 }
 
-function entryName(entry, index) {
-  return [entry.organization, entry.title, entry.category, entry.name, entry.period].filter(Boolean).join(" · ")
-    || `Entry ${index + 1}`;
+function entryName(entries, index) {
+  const entry = entries[index];
+  const name = [entry.organization, entry.title, entry.category, entry.name, entry.period].filter(Boolean).join(" · ");
+  return [name, entries.length > 1 && `${index + 1} of ${entries.length}`].filter(Boolean).join(" · ") || "Entry 1";
 }
 
 export function cvPlacements(data) {
@@ -41,7 +42,7 @@ export function cvPlacements(data) {
       if (!Array.isArray(entry?.[field])) return;
       additions.push({
         kind, path: [section, index, field], sourcePath: `${section}[${index + 1}].${field}+`,
-        label: `New ${kind} · ${entryName(entry, index)}`, text: "", organization: entry.organization
+        label: `New ${kind} · ${entryName(data[section], index)}`, text: "", organization: entry.organization
       });
     });
   }
