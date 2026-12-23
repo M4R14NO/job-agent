@@ -2,13 +2,18 @@
 
 ## Behavior
 
-My CVs offers an Origin / Copies disclosure for related saved CVs. Origins are
-listed nearest first; copies are direct children, not all descendants. Every
-link opens the existing shared editor and uses its save/discard guard. Search
-and status filters do not hide links to accessible related documents.
+My CVs groups accessible saved documents by family. The first sorted match
+determines group order. Each row appears once, parent before copies, with its
+own update date. Each branch counts its direct copies and can be collapsed
+independently. Continuous rails connect siblings across variable-height rows;
+hovering or keyboard-focusing a document highlights its path to the root.
+Search and status filters expand matching groups and mark nonmatches as
+optional context. Select all targets only displayed matching saved documents.
+Every row uses the shared editor's save/discard guard.
 
-The disclosure uses workspace semantic colors, Chakra buttons and Lucide icons.
-It stays flat at every depth rather than rendering a horizontally growing tree.
+Workspace tokens, Chakra badges and Lucide icons distinguish relationships
+from application status. Indentation stops at three levels (38 px steps on
+desktop, 16 px on mobile); deeper copies name their direct parent.
 Legacy documents without explicit provenance have no inferred origin. Missing
 or inaccessible origins are neither named nor linked; traversal stops there.
 Remaining copies can still be opened and edited.
@@ -34,7 +39,15 @@ Focused tests cover persisted origin preservation, legacy updates, deletion,
 independent base/copy/follow-up/sibling content, unavailable origins, and opening
 related documents through the editor callback while search hides their rows.
 
-## Shared-browser acceptance checks
+## Grouped-list browser checks
+
+At desktop, 360 x 800 and 390 x 844, search for a grandchild. Check dates,
+toggle context and verify only matches have selection controls. Check document
+and list width and 44 px minimum touch targets. Collapse/reopen an intermediate
+branch by touch; siblings must stay visible. Verify hover and keyboard focus
+highlight only the selected path, including rails past preceding siblings.
+
+## Original disclosure acceptance checks (historical)
 
 The real authenticated localhost app and backend were used in a new shared tab.
 The previously shared tab timed out during navigation; no existing documents were

@@ -14,7 +14,7 @@ const render = (props) => renderToStaticMarkup(
 );
 
 describe("My CVs document list", () => {
-  it("opens origins and copies through the editor callback even when search hides their rows", async () => {
+  it("opens related CVs outside results without including them in bulk selection", async () => {
     const base = { profile_id: "base" };
     const copy = { profile_id: "copy", parent_profile_id: "base" };
     const followUp = { profile_id: "follow-up", parent_profile_id: "copy" };
@@ -25,21 +25,34 @@ describe("My CVs document list", () => {
     try {
       await act(async () => root.render(
         <ChakraProvider value={system}>
-          <CvProfileList profiles={[base, copy, followUp]} selectedIds={new Set()}
+          <CvProfileList profiles={[base, copy, followUp, { profile_id: "sibling", parent_profile_id: "base" }]} selectedIds={new Set()}
             setSelectedIds={() => {}} onOpen={onOpen} />
         </ChakraProvider>
       ));
+      const toggle = container.querySelector(".cv-library-collapse");
+      await act(async () => container.querySelector('[aria-label="Hide copies of copy"]').click());
+      expect(container.querySelector('[data-profile-id="follow-up"]')).toBeNull();
+      expect(container.querySelector('[data-profile-id="sibling"]')).not.toBeNull();
+      expect(container.textContent).toContain("Select all (3)");
+      await act(async () => toggle.click());
+      expect(container.querySelectorAll("li")).toHaveLength(1);
+      expect(container.textContent).toContain("Select all (1)");
       const search = container.querySelector('input[type="search"]');
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(search, "copy");
         search.dispatchEvent(new Event("input", { bubbles: true }));
       });
-      expect(container.querySelector('li[data-profile-id="base"]')).toBeNull();
-      const row = container.querySelector('li[data-profile-id="copy"]');
-      row.querySelector("details").open = true;
-      await act(async () => row.querySelector('[aria-label="Open origin CV base"]').click());
+      expect(container.querySelectorAll("li")).toHaveLength(4);
+      expect(container.querySelectorAll("li input")).toHaveLength(1);
+      expect(container.querySelector("li input").getAttribute("aria-label")).toBe("Select profile copy");
+      const related = container.querySelector(".cv-library-selection button");
+      await act(async () => related.click());
+      expect(container.querySelectorAll("li")).toHaveLength(1);
+      expect(container.textContent).toContain("Copy of base");
+      await act(async () => related.click());
+      await act(async () => container.querySelector('[aria-label="Open CV base"]').click());
       expect(onOpen).toHaveBeenLastCalledWith(base);
-      await act(async () => row.querySelector('[aria-label="Open copy CV follow-up"]').click());
+      await act(async () => container.querySelector('[aria-label="Open CV follow-up"]').click());
       expect(onOpen).toHaveBeenLastCalledWith(followUp);
     } finally {
       await act(async () => root.unmount());
@@ -50,20 +63,40 @@ describe("My CVs document list", () => {
     const markup = render({ profiles: [
       { profile_id: "base" },
       { profile_id: "copy", parent_profile_id: "base" },
-      { profile_id: "follow-up", parent_profile_id: "copy" },
+      { profile_id: "follow-up", parent_profile_id: "copy", updated_at: "2026-12-23T12:00:00Z" },
       { profile_id: "sibling", parent_profile_id: "base" },
       { profile_id: "legacy-v2" },
       { profile_id: "orphan", parent_profile_id: "private-origin", lineage_root_profile_id: "private-root" }
     ] });
-    expect(markup).toContain('aria-label="Open origin CV base"');
-    expect(markup).toContain('aria-label="Open origin CV copy"');
-    expect(markup).toContain('aria-label="Open copy CV follow-up"');
-    expect(markup).toContain('aria-label="Copies of base"');
+    const container = document.createElement("div");
+    container.innerHTML = markup;
+    const rows = [...container.querySelectorAll("li")];
+    expect(rows.map((row) => row.dataset.profileId)).toEqual(["base", "copy", "follow-up", "sibling", "legacy-v2", "orphan"]);
+    expect(rows[0].textContent).toContain("Starting CV");
+    expect(rows[1].textContent).toContain("Copy of base");
+    expect(rows[1].parentElement.parentElement).toBe(rows[0]);
+    expect(rows[2].parentElement.parentElement).toBe(rows[1]);
+    expect(rows[2].textContent).toContain("Copy of copy");
+    expect(rows[2].textContent).toContain("Updated 23 Dec 2026");
+    expect(rows[3].parentElement).toBe(rows[1].parentElement);
     expect(markup).not.toContain("private-origin");
     expect(markup).not.toContain("private-root");
     expect(markup).not.toContain("Based on");
     expect(markup).toContain('aria-label="Open CV legacy-v2"');
     expect(markup).toContain('aria-label="Open CV orphan"');
+  });
+  it("keeps cyclic imports finite and groups a recently edited copy before unrelated CVs", () => {
+    const markup = render({ profiles: [
+      { profile_id: "unrelated", updated_at: "2026-02-01" },
+      { profile_id: "a", parent_profile_id: "b" },
+      { profile_id: "b", parent_profile_id: "a" },
+      { profile_id: "source" },
+      { profile_id: "latest", parent_profile_id: "source", updated_at: "2026-03-01" }
+    ] });
+    const container = document.createElement("div");
+    container.innerHTML = markup;
+    expect([...container.querySelectorAll("li")].map((row) => row.dataset.profileId))
+      .toEqual(["source", "latest", "unrelated", "a", "b"]);
   });
   it("binds lazy design previews and saved colors to each document, including after design updates", () => {
     const profiles = [
@@ -114,7 +147,8 @@ describe("My CVs document list", () => {
     expect(markup.indexOf('aria-label="Open CV recent-cv"')).toBeLessThan(markup.indexOf('aria-label="Open CV older-cv"'));
     expect(markup).toContain("English");
     expect(markup).toContain("German");
-    expect(markup).toContain("Base CV");
+    expect(markup).not.toContain("Base CV");
+    expect(markup).toContain("applied");
     expect(markup).toContain('aria-label="Filter CVs by status"');
     expect(markup).toContain('aria-label="Actions for recent-cv"');
     expect(markup).toContain('aria-label="Actions for older-cv"');
