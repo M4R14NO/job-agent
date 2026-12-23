@@ -14,6 +14,7 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
     panelTitle,
     activeJobAction,
     cvReview,
+    cvDraftState,
     setActiveJobAction,
     initializeJobCvContext,
     actionLabel,
@@ -223,6 +224,8 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                           pdfError={pdfError}
                           jobAi={<CvJobAiPanel
                             profileId={cvReview?.canonical?.profile_id}
+                            cvData={cvDraftState?.sourceProfileId && cvDraftState.sourceProfileId === cvReview?.canonical?.profile_id
+                              ? cvDraftState.payload?.data : cvReview?.canonical?.data}
                             profiles={cvProfiles}
                             applicationContext={applicationContext}
                             onApplicationContextChange={handleApplicationContextChange}

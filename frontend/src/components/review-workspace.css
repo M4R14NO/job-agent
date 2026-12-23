@@ -405,6 +405,39 @@
   resize: vertical;
 }
 
+.cv-requirement-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cv-requirement-list small {
+  display: block;
+  color: var(--chakra-colors-workspace-muted);
+  font-weight: 400;
+}
+
+.cv-requirement-evidence {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.cv-requirement-evidence blockquote {
+  white-space: pre-wrap;
+  border-left: 3px solid var(--chakra-colors-workspace-border);
+  padding-left: 12px;
+  margin: 0;
+}
+
+.cv-requirement-stale {
+  border-left: 3px solid var(--chakra-colors-workspace-accent);
+  padding: 8px;
+}
+
 .cv-workspace-job-ai summary {
   cursor: pointer;
   display: flex;

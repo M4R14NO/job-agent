@@ -79,6 +79,16 @@ export async function fetchHealth() {
   return response.json();
 }
 
+export async function checkCvRequirements(payload) {
+  const response = await apiFetch("/cv/check-requirements", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  await assertOk(response, "Requirement check failed");
+  return response.json();
+}
+
 export async function fetchModels() {
   const response = await apiFetch("/models");
   await assertOk(response, "Models request failed");

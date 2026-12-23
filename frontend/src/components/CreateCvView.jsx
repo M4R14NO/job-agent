@@ -19,6 +19,7 @@ export default function CreateCvView({ viewModel }) {
     onApplicationContextChange,
     onNewbieDraftGenerated,
     cvReview,
+    cvDraftState,
     pdfPreviewUrl,
     isPdfGenerating,
     isPdfDownloading,
@@ -103,6 +104,8 @@ export default function CreateCvView({ viewModel }) {
       jobAi={<CvJobAiPanel
         key={cvReview?.canonical?.profile_id}
         profileId={cvReview?.canonical?.profile_id}
+        cvData={cvDraftState?.sourceProfileId && cvDraftState.sourceProfileId === cvReview?.canonical?.profile_id
+          ? cvDraftState.payload?.data : cvReview?.canonical?.data}
         profiles={cvProfiles}
         applicationContext={applicationContext}
         onApplicationContextChange={onApplicationContextChange}

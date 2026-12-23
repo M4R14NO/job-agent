@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Button } from "@chakra-ui/react";
 import { BriefcaseBusiness, CalendarDays, ChevronDown, FileText, Settings2, Sparkles } from "lucide-react";
 import { buildNextVersionedProfileId } from "../workflow/profiles/profileIdUtils";
+import CvRequirementCheck from "./CvRequirementCheck";
 
 const STATUSES = [
   ["", "Not set"], ["in-prep", "In preparation"], ["applied", "Applied"],
@@ -10,7 +11,7 @@ const STATUSES = [
 ];
 
 export default function CvJobAiPanel({
-  profileId, profiles = [], applicationContext = {}, onApplicationContextChange,
+  profileId, cvData, profiles = [], applicationContext = {}, onApplicationContextChange,
   resumeText = "", onResumeTextChange, selectedModel, lmTimeout, onLmTimeoutChange,
   saveState, onCreateTailoredCopy, onAdapt, adaptationDisabled, busy, error
 }) {
@@ -90,6 +91,8 @@ export default function CvJobAiPanel({
         </label>
       </details>
     </section>
+    <CvRequirementCheck cvData={cvData} jobDescription={context.job_description || ""}
+      model={selectedModel} lmTimeout={lmTimeout} />
     <section aria-label="AI tailoring">
       <h2><Sparkles size={18} aria-hidden="true" />AI tailoring</h2>
       {onAdapt ? <Button colorPalette="blue" disabled={busy || adaptationDisabled} onClick={onAdapt}>Adapt CV to new job</Button>

@@ -1,0 +1,60 @@
+import { useEffect, useRef, useState } from "react";
+import { checkCvRequirements } from "../api/llm";
+
+function cvSource(value, path = "") {
+  if (typeof value === "string") return value.trim() ? [`${path}: ${value}`] : [];
+  if (Array.isArray(value)) return value.flatMap((item, index) => cvSource(item, `${path}[${index + 1}]`));
+  if (value && typeof value === "object") {
+    return Object.entries(value)
+      .filter(([key]) => !["id", "profile_image", "icon", "icon_candidates"].includes(key))
+      .flatMap(([key, item]) => cvSource(item, path ? `${path}.${key}` : key));
+  }
+  return [];
+}
+
+export default function useCvRequirementCheck({ cvData, jobDescription = "", model, lmTimeout }) {
+  const cvText = cvSource(cvData).join("\n");
+  const snapshot = JSON.stringify([jobDescription, cvText]);
+  const request = useRef(0);
+  const pending = useRef(false);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => () => { request.current += 1; }, []);
+
+  const missing = [
+    !jobDescription.trim() && "job description",
+    !cvText.trim() && "CV content",
+    !model && "AI model (check backend configuration)"
+  ].filter(Boolean);
+  const check = async () => {
+    if (pending.current) return;
+    if (missing.length) {
+      setError(`Add ${missing.join(" and ")} before checking requirements.`);
+      return;
+    }
+    pending.current = true;
+    const attempt = ++request.current;
+    setBusy(true);
+    setError("");
+    try {
+      const data = await checkCvRequirements({
+        job_description: jobDescription, cv_text: cvText, model, lm_timeout: lmTimeout
+      });
+      if (attempt === request.current) {
+        setResult({ ...data, snapshot, cvText, jobDescription });
+      }
+    } catch (failure) {
+      if (attempt === request.current) setError(failure.message || "Requirement check failed. Please retry.");
+    } finally {
+      if (attempt === request.current) {
+        pending.current = false;
+        setBusy(false);
+      }
+    }
+  };
+  return {
+    check, busy, error, missing, result,
+    stale: Boolean(result && result.snapshot !== snapshot)
+  };
+}
