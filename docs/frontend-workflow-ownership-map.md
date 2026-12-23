@@ -52,6 +52,17 @@ Required invariants:
     wording again after a save is still an edit and must remain saveable.
 
 ## Shared review workspace and design system
+- `frontend/src/components/CvProfileLineage.jsx`
+  - My CVs uses a native disclosure containing a flat, nearest-origin-first
+    sequence and direct copies, with the existing guarded editor-open callback.
+    Relations come only from saved `parent_profile_id` values and the complete
+    accessible profile list, independent of search/status filters. Missing
+    origins stop traversal; cycles cannot recurse or grow the layout.
+    All lineage controls have at least 44 x 44 CSS px touch targets.
+  - `backend/app/services/cv_storage.py` preserves the four saved provenance
+    fields on updates/import overwrites. Creating a new identity still accepts
+    explicit provenance from duplication, save-as and job-tailoring owners.
+    Legacy profiles remain unrelated; names are never used to infer ancestry.
 - `frontend/src/theme.js`
   - Chakra system with shared typography, button shape, and semantic `workspace.*` color tokens.
   - Use these tokens rather than introducing a second UI library or separate palettes.

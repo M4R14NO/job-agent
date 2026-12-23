@@ -3,6 +3,7 @@ import { Badge, Button, Input } from "@chakra-ui/react";
 import { ChevronRight, FileText, MoreHorizontal, Search } from "lucide-react";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 import CvDesignThumbnail from "./CvDesignThumbnail";
+import CvProfileLineage from "./CvProfileLineage";
 import "./profile-list.css";
 
 const formatDateTime = (value) => {
@@ -68,6 +69,18 @@ export default function CvProfileList({
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("updated");
   const [status, setStatus] = useState("");
+  const { profilesById, copiesById } = useMemo(() => {
+    const saved = profiles.filter((profile) => !profile.__isDraftEntry);
+    const profilesById = new Map(saved.map((profile) => [profile.profile_id, profile]));
+    const copiesById = new Map();
+    for (const profile of saved) {
+      const parentId = profile.parent_profile_id;
+      if (!profilesById.has(parentId) || parentId === profile.profile_id) continue;
+      if (!copiesById.has(parentId)) copiesById.set(parentId, []);
+      copiesById.get(parentId).push(profile);
+    }
+    return { profilesById, copiesById };
+  }, [profiles]);
   const statuses = [...new Set(profiles.map((profile) => profile.application_status || "base"))].sort();
   const visible = useMemo(() => profiles
     .filter((profile) => profileMatchesQuery(profile, query)
@@ -158,7 +171,6 @@ export default function CvProfileList({
                   <span className="cv-library-name">
                     <strong>{id}</strong>
                     {job && <span>{job}</span>}
-                    {profile.parent_profile_id && <small>Based on {profile.parent_profile_id}</small>}
                     <small>Design preview</small>
                   </span>
                   <Badge>{profile.application_status || "Base CV"}</Badge>
@@ -171,6 +183,10 @@ export default function CvProfileList({
                   </span>
                   <ChevronRight size={17} aria-hidden="true" />
                 </button>
+                {!profile.__isDraftEntry && (
+                  <CvProfileLineage profile={profile} profilesById={profilesById}
+                    copies={copiesById.get(id) || []} onOpen={onOpen} disabled={disabled} />
+                )}
                 {(onDownload || onDuplicate || onTailor) && !profile.__isDraftEntry && (
                   <details className="cv-library-row-menu" name="cv-library-row-actions">
                     <summary aria-label={`Actions for ${id}`}><MoreHorizontal size={20} /></summary>

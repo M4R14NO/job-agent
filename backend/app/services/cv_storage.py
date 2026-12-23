@@ -139,6 +139,11 @@ class CvProfileStore:
                 current_revision = int(item.get("revision", 0))
                 if expected_revision is not None and current_revision != expected_revision:
                     raise RevisionMismatchError("Profile revision does not match")
+                # Provenance belongs to the saved identity, not an editor/import payload.
+                profile.parent_profile_id = item.get("parent_profile_id")
+                profile.lineage_root_profile_id = item.get("lineage_root_profile_id")
+                profile.lineage_depth = item.get("lineage_depth")
+                profile.branch_reason = item.get("branch_reason")
                 updated.append(profile.model_dump())
             else:
                 updated.append(item)
