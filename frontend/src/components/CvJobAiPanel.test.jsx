@@ -282,6 +282,25 @@ it("marks an in-flight result outdated if the job changes and prevents duplicate
   expect(api.checkCvRequirements).toHaveBeenCalledTimes(1);
 });
 
+it("keeps the previous evidence read-only while a replacement check is pending", async () => {
+  const result = { requirements: [{
+    requirement: "Python", status: "weak", job_quote: "Use Python for APIs.",
+    cv_quote: "Built Python APIs.", job_start: 0, job_end: 20, cv_start: 9, cv_end: 27,
+  }] };
+  let resolve;
+  api.checkCvRequirements.mockResolvedValueOnce(result)
+    .mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+  await mount({ cvData: { summary: "Built Python APIs." }, onPassageAccept: vi.fn() });
+  await click("Check requirements");
+  await click("Check requirements");
+  await click("Review wording");
+  expect(host.querySelector('[aria-label="Target passage"]')).toBeNull();
+  await act(async () => resolve(result));
+  await click("Review wording");
+  expect(host.querySelector('[aria-label="Choose section"]').value).toBe("summary");
+  expect(api.suggestCvSection).not.toHaveBeenCalled();
+});
+
 it("locates source lines correctly when a job description contains emoji", async () => {
   api.checkCvRequirements.mockResolvedValue({ requirements: [{
     requirement: "Python", status: "supported", job_quote: "Use Python for APIs.",

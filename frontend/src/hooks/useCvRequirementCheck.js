@@ -12,9 +12,9 @@ function cvSource(value, path = "") {
   return [];
 }
 
-export default function useCvRequirementCheck({ cvData, jobDescription = "", model, lmTimeout }) {
+export default function useCvRequirementCheck({ cvData, jobDescription = "", model, lmTimeout, onPassageAccept }) {
   const cvText = cvSource(cvData).join("\n");
-  const snapshot = JSON.stringify([jobDescription, cvText]);
+  const snapshot = JSON.stringify([jobDescription, cvData]);
   const source = useRef({ snapshot, version: 0 });
   if (source.current.snapshot !== snapshot) {
     source.current = { snapshot, version: source.current.version + 1 };
@@ -58,8 +58,27 @@ export default function useCvRequirementCheck({ cvData, jobDescription = "", mod
       }
     }
   };
+  const stale = Boolean(result && result.version !== source.current.version);
+  const captureSource = () => ({ cvData, version: source.current.version, resultVersion: result?.version });
+  const isCurrentSource = (captured) => Boolean(result) && !stale && captured.version === source.current.version
+    && captured.resultVersion === result?.version;
+  const acceptPassage = (captured, passage, text) => {
+    if (!isCurrentSource(captured)) {
+      setError("Source changed. Return to Job fit and check again before improving this passage.");
+      return false;
+    }
+    if (!onPassageAccept) {
+      setError("The passage editor is unavailable. Reopen this CV before accepting.");
+      return false;
+    }
+    if (onPassageAccept(passage, text, captured.cvData) === false) {
+      setError("The source passage changed. Return to Job fit and check again.");
+      return false;
+    }
+    return true;
+  };
   return {
-    check, busy, error, missing, result,
-    stale: Boolean(result && result.version !== source.current.version)
+    check, busy, error, missing, result, stale,
+    captureSource, isCurrentSource, acceptPassage, sourceVersion: source.current.version
   };
 }

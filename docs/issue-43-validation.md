@@ -41,6 +41,15 @@ Final runs: 73 frontend tests and 100 backend tests passed. Frontend build passe
 with the existing bundle-size warning; backend emitted existing deprecation
 warnings.
 
+Post-commit Standards review identified duplicated source-version policy in the
+view. The follow-up moves source capture, invalidation and acceptance guards into
+the existing requirement-check hook; the view owns only navigation/focus/scroll.
+The Spec review was explicitly replaced by the shared-browser acceptance below.
+The follow-up passed 49 focused frontend tests and the build. A repeated
+360 x 800 shared-browser check ignored a delayed proposal after job edits and
+undo, then persisted only the target bullet on a fresh touch acceptance.
+Previous evidence stays read-only while a replacement check is pending.
+
 ## Shared-browser evidence (2026-12-23)
 
 Boundary: the existing authenticated shared page at localhost:5173. A live Job fit
@@ -102,7 +111,8 @@ or live-job-search end-to-end certification.
    Remove the exact test routes/listeners, restore the search cache and viewport,
    reload, and verify every test ID still returns 404 after an autosave interval.
 
-Verified cleanup: all four synthetic profiles returned 404 after 21 seconds.
+Verified cleanup: all four initial synthetic profiles returned 404 after 21 seconds.
+The additional post-review synthetic profile was also deleted and returned 404.
 The active workspace was unmounted, search cache and host viewport restored.
 This integration's unroute/unrouteAll did not remove cross-call handlers:
 explicit pass-through for only the five test-owned patterns restored real

@@ -14,8 +14,8 @@ const sourcePrefix = (source, offset) => Array.from(source).slice(0, offset).joi
 const lineNumber = (source, offset) => sourcePrefix(source, offset).split("\n").length;
 
 export default function CvRequirementCheck({ documentId, cvData, jobDescription, model, lmTimeout, onPassageAccept }) {
-  const { check, busy, error, missing, result, stale } = useCvRequirementCheck({
-    cvData, jobDescription, model, lmTimeout
+  const { check, busy, error, missing, result, stale, captureSource, isCurrentSource, acceptPassage, sourceVersion } = useCvRequirementCheck({
+    cvData, jobDescription, model, lmTimeout, onPassageAccept
   });
   const [selection, setSelection] = useState(null);
   const [targetPath, setTargetPath] = useState("");
@@ -27,10 +27,7 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
     targetHeading.current?.focus({ preventScroll: true });
     targetHeading.current?.scrollIntoView?.({ block: "nearest" });
   }, [selection]);
-  const sourceKey = JSON.stringify([cvData, jobDescription]);
-  const source = useRef({ key: sourceKey, version: 0 });
-  if (source.current.key !== sourceKey) source.current = { key: sourceKey, version: source.current.version + 1 };
-  const selectionStale = selection && (stale || selection.version !== source.current.version);
+  const selectionStale = selection && !isCurrentSource(selection.source);
   const passages = cvPassages(cvData);
   const target = passages.find((passage) => passage.sourcePath === targetPath);
   const back = () => {
@@ -49,7 +46,7 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
     returnTo.current = { details, scroller, scrollTop: scroller?.scrollTop };
     setTargetPath((!stale && evidencePassage(result, item, passages))?.sourcePath || "");
     setExperience("");
-    setSelection({ item, snapshot: cvData, source: result.snapshot, version: source.current.version });
+    setSelection({ item, source: captureSource() });
   };
   return <section aria-label="Job fit" className="cv-requirement-check">
     <h2><ListChecks size={18} aria-hidden="true" />Job fit</h2>
@@ -92,10 +89,9 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
             <CvSectionSuggestion key={targetPath} documentId={`${documentId}/${targetPath}`} section={target.label}
               text={target.text} model={model} lmTimeout={lmTimeout}
               requirement={selection.item.requirement} jobQuote={selection.item.job_quote} experience={experience}
-              sourceVersion={source.current.version}
+              sourceVersion={sourceVersion}
               onReject={back} onAccept={(text) => {
-                if (selectionStale || selection.source !== result.snapshot || JSON.stringify(selection.snapshot) !== JSON.stringify(cvData)) return false;
-                if (onPassageAccept?.(target, text, selection.snapshot) === false) return false;
+                if (!acceptPassage(selection.source, target, text)) return false;
                 back();
                 return true;
               }} />)}
@@ -118,7 +114,7 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
                   <blockquote>{item.cv_quote}</blockquote>
                   <p>{sourcePrefix(result.cvText, item.cv_start).split("\n").at(-1).split(":")[0]}</p>
                 </> : <p>No passage found in this CV. This is not evidence of a missing ability.</p>}
-                {onPassageAccept && <Button variant="outline" disabled={stale} onClick={(event) => open(event, item)}>
+                {onPassageAccept && <Button variant="outline" disabled={stale || busy} onClick={(event) => open(event, item)}>
                   Review wording
                 </Button>}
                 <Button variant="ghost" onClick={(event) => {
