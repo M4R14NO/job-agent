@@ -551,7 +551,7 @@ def enrich_linkedin_details(payload: LinkedInEnrichRequest) -> LinkedInEnrichRes
 
 @app.post("/cover-letter/draft")
 def load_cover_letter(payload: CoverLetterContext, user: str = Depends(require_authenticated_user)) -> CoverLetterResponse:
-    return CoverLetterResponse(cover_letter=cover_letters.draft(get_profile_store().path, user, payload))
+    return CoverLetterResponse(cover_letter=cover_letters.load_draft(get_profile_store().path, user, payload))
 
 
 @app.put("/cover-letter/draft")
@@ -559,7 +559,8 @@ def save_cover_letter(payload: CoverLetterDraft, user: str = Depends(require_aut
     store = get_profile_store()
     if not store.get_profile(payload.profile_id):
         raise HTTPException(status_code=404, detail="Save this CV before saving a cover letter.")
-    return CoverLetterResponse(cover_letter=cover_letters.draft(store.path, user, payload))
+    cover_letters.save_draft(store.path, user, payload)
+    return CoverLetterResponse(cover_letter=payload.cover_letter)
 
 
 @app.post("/cover-letter", response_model=CoverLetterResponse)

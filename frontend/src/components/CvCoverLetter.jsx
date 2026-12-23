@@ -27,8 +27,7 @@ export default function CvCoverLetter({ profileId, cvData, job, outputLanguage, 
   </section>;
 }
 
-function LetterEditor({ context, target, language, model, lmTimeout, resume, missing, onClose }) {
-  const dialog = useRef(null);
+function useLetterDraft({ context, language, model, lmTimeout, resume }) {
   const generation = useRef(null);
   const [saved, setSaved] = useState(null);
   const [text, setText] = useState("");
@@ -41,22 +40,7 @@ function LetterEditor({ context, target, language, model, lmTimeout, resume, mis
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirty]);
-  const back = () => {
-    if (busy !== "saving" && (!dirty || window.confirm("Discard unsaved cover letter changes?"))) onClose();
-  };
   useEffect(() => {
-    const node = dialog.current;
-    node.showModal();
-    const viewport = window.visualViewport;
-    const resize = () => {
-      node.style.setProperty("--letter-height", `${viewport.height}px`);
-      node.style.top = `${viewport.offsetTop}px`;
-    };
-    if (viewport) {
-      resize();
-      viewport.addEventListener("resize", resize);
-      viewport.addEventListener("scroll", resize);
-    }
     const controller = new AbortController();
     loadCoverLetter(context, controller.signal).then((value) => {
       if (controller.signal.aborted) return;
@@ -69,8 +53,6 @@ function LetterEditor({ context, target, language, model, lmTimeout, resume, mis
       setBusy("");
     });
     return () => {
-      viewport?.removeEventListener("resize", resize);
-      viewport?.removeEventListener("scroll", resize);
       controller.abort();
       generation.current?.abort();
     };
@@ -106,6 +88,37 @@ function LetterEditor({ context, target, language, model, lmTimeout, resume, mis
       setBusy("");
     }
   };
+  const cancel = () => {
+    generation.current.abort();
+    setBusy("");
+  };
+  return { saved, dirty, text, setText, busy, error, generate, cancel, save };
+}
+
+function LetterEditor(props) {
+  const { context, target, language, missing, onClose } = props;
+  const { saved, dirty, text, setText, busy, error, generate, cancel, save } = useLetterDraft(props);
+  const dialog = useRef(null);
+  useEffect(() => {
+    const node = dialog.current;
+    node.showModal();
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const resize = () => {
+      node.style.setProperty("--letter-height", `${viewport.height}px`);
+      node.style.top = `${viewport.offsetTop}px`;
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, []);
+  const back = () => {
+    if (busy !== "saving" && (!dirty || window.confirm("Discard unsaved cover letter changes?"))) onClose();
+  };
   return <dialog className="cv-letter" ref={dialog} aria-label="Cover letter" onCancel={(event) => {
     event.preventDefault();
     back();
@@ -121,7 +134,7 @@ function LetterEditor({ context, target, language, model, lmTimeout, resume, mis
       </div>
       {missing.length > 0 && <p>Missing: {missing.join(", ")}.</p>}
       {busy === "generating"
-        ? <Button variant="outline" onClick={() => { generation.current.abort(); setBusy(""); }}>Cancel generation</Button>
+        ? <Button variant="outline" onClick={cancel}>Cancel generation</Button>
         : <Button variant="outline" disabled={!!busy || saved === null || !!missing.length} onClick={generate}>
           <Sparkles size={16} />{text ? "Regenerate draft" : "Generate draft"}
         </Button>}

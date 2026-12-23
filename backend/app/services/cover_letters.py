@@ -35,21 +35,27 @@ def _database(store: Path) -> Path:
     return store.with_suffix(".letters.sqlite3")
 
 
-def draft(store: Path, user: str, context: CoverLetterContext) -> str:
-    path = _database(store)
-    if not isinstance(context, CoverLetterDraft) and not path.exists():
-        return ""
+def _key(user: str, context: CoverLetterContext) -> tuple[str, str, str]:
     job = context.job_url.strip() or json.dumps([
         context.job_title.strip(), context.company.strip(), context.job_description.strip(),
     ])
-    key = (user, context.profile_id, job)
-    with closing(sqlite3.connect(path)) as db, db:
+    return user, context.profile_id, job
+
+
+def save_draft(store: Path, user: str, draft: CoverLetterDraft) -> None:
+    with closing(sqlite3.connect(_database(store))) as db, db:
         db.execute("CREATE TABLE IF NOT EXISTS drafts (owner TEXT, profile TEXT, job TEXT, "
                    "letter TEXT, PRIMARY KEY (owner, profile, job))")
-        if isinstance(context, CoverLetterDraft):
-            db.execute("INSERT OR REPLACE INTO drafts VALUES (?, ?, ?, ?)", (*key, context.cover_letter))
-            return context.cover_letter
-        row = db.execute("SELECT letter FROM drafts WHERE owner=? AND profile=? AND job=?", key).fetchone()
+        db.execute("INSERT OR REPLACE INTO drafts VALUES (?, ?, ?, ?)", (*_key(user, draft), draft.cover_letter))
+
+
+def load_draft(store: Path, user: str, context: CoverLetterContext) -> str:
+    path = _database(store)
+    if not path.exists():
+        return ""
+    with closing(sqlite3.connect(path)) as db:
+        row = db.execute("SELECT letter FROM drafts WHERE owner=? AND profile=? AND job=?",
+                         _key(user, context)).fetchone()
         return row[0] if row else ""
 
 
