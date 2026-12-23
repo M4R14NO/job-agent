@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designvergleich · #77</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f8;color:#18181b;font:14px/1.5 Inter,system-ui,sans-serif}
+button,summary,select{font:inherit;color:inherit;font-weight:600;cursor:pointer;background:white;border:0;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px;min-height:44px}
+button:hover,summary:hover{background:#f4f4f5}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+svg{flex:none}
+.blue,.blue:hover{background:#2563eb;color:white}
+.screen{background:#fafafa;display:flex;min-height:calc(100dvh - 88px);container-type:inline-size;margin:auto}
+.phone{max-width:390px;box-shadow:0 0 0 1px #ddd}
+nav{width:76px;background:white;border-right:1px solid #e4e4e7;padding:16px 8px;display:flex;gap:12px;flex-direction:column}
+nav button{flex-direction:column;font-size:11px;gap:4px;min-height:66px;padding:4px}
+nav .on{background:#eff6ff;color:#1d4ed8;box-shadow:inset 3px 0 #2563eb}
+nav div{margin-top:auto;padding-top:12px;border-top:1px solid #ddd}
+nav div button{width:100%;color:#52525b}
+main{flex:1;min-width:0;padding:40px 32px}
+article{background:white;border:1px solid #e4e4e7;border-radius:18px;padding:20px;max-width:1200px;margin:auto}
+header,.row,.tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.end{margin-left:auto}
+h2{font-size:20px;margin:0}
+small,p{color:#52525b;font-weight:400}
+details{position:relative;max-width:100%}
+summary::-webkit-details-marker{display:none}
+summary{font-size:16px;padding:0 8px}
+summary span{white-space:nowrap;color:#52525b;font-size:14px}
+.menu{position:absolute;top:100%;left:0;z-index:1;background:white;padding:8px;width:min(285px,80cqw);border:1px solid #ddd;border-radius:10px;box-shadow:0 6px 18px #0001}
+.menu button{justify-content:flex-start;width:100%}
+.menu .on{color:#1d4ed8;background:#eff6ff}
+.tabs{border-bottom:1px solid #ddd;margin:12px 0;gap:0}
+.tabs button{border-radius:0;flex:auto}
+.tabs .on{color:#1d4ed8;box-shadow:inset 0 -3px #2563eb}
+.library button{flex:none}
+.form{margin-top:24px;display:grid;gap:14px}
+label{font-weight:500;display:grid;gap:6px}
+input,textarea,select{border:1px solid #d4d4d8;border-radius:8px;padding:12px;width:100%;font:inherit;background:white}
+textarea{min-height:150px}
+.doc{padding:16px 4px;border-bottom:1px solid #eee}
+footer{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;background:#18181b;color:white;border-radius:24px;padding:4px;z-index:3;white-space:nowrap}
+footer button{background:none;color:white;min-width:44px;padding:0 10px}
+footer button:hover{background:#3f3f46;border-radius:22px}
+footer b{min-width:150px;text-align:center;font-size:13px}
+footer small{color:#ccc;display:block}
+@container(max-width:760px){
+nav{width:100%;flex-direction:row;border-bottom:1px solid #ddd;padding:8px;gap:4px}
+nav button{flex:1;min-height:60px}
+nav div{margin:0 0 0 6px;padding:0 0 0 8px;border:0;border-left:1px solid #ddd;flex:.8}
+nav .on{box-shadow:inset 0 -3px #2563eb}
+main{padding:16px 12px;width:100%}
+article{padding:16px}
+header{position:relative}
+details{position:static}
+summary{font-size:15px;padding:0 4px}
+header>button:first-child{padding:0 6px}
+header>details{flex:1;min-width:155px}
+.tabs:not(.library) button{padding:0 5px;font-size:12px;flex:1}
+.tabs:not(.library) span{display:none}
+}
+.frame{display:flex;flex:1;min-width:0}
+@container(max-width:760px){.frame{flex-direction:column;justify-content:flex-start}main{flex:none}}
+</style>
+<div id="root"></div>
+<script type="module" src="/prototype-77.jsx"></script>
+</html>
