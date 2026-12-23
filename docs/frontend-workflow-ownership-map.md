@@ -206,6 +206,9 @@ Required invariants:
     recheck. Last-check evidence is never promoted by an edit. Only the exact
     next draft returned by the editor permits continuing to another requirement;
     unrelated edits including change-and-undo invalidate navigation/proposals.
+    Confirmation shows the destination, text and current save/preview status.
+    Undo change restores the immediately preceding draft only while the exact
+    confirmed snapshot is current. It does not delete saved revisions.
   - `frontend/src/workflow/cvPassages.js` resolves verified Unicode-code-point
     evidence offsets to one complete editable canonical field, including multiline
     fields. Cross-field/ambiguous references require manual selection.

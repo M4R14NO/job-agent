@@ -145,7 +145,7 @@ it.each([
   );
 });
 
-it("rewrites only verified text, then appends a bullet without rechecking or overwriting siblings", async () => {
+it.each(["undo", "recheck"])("rewrites verified text, appends a bullet and supports %s without overwriting siblings", async (action) => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   api.previewCvMapping.mockReturnValue(new Promise(() => {}));
   const canonical = { profile_id: "test-cv", data: {
@@ -204,6 +204,13 @@ it("rewrites only verified text, then appends a bullet without rechecking or ove
   expect(confirmation).toContain("Deployed Kubernetes.");
   expect(confirmation).toContain("All changes saved · Last saved: version 7 · Preview up to date");
   expect(api.checkCvRequirements).toHaveBeenCalledTimes(1);
+  if (action === "undo") {
+    await click("Undo change");
+    expect(latest).toEqual(afterRewrite);
+    expect(host.textContent).toContain("1 of 2 edited");
+    expect(host.textContent).not.toContain("Result out of date");
+    return;
+  }
   await click("Recheck requirements");
   expect(api.checkCvRequirements.mock.lastCall[0].cv_text).toContain("Deployed Kubernetes.");
   expect(host.textContent).toContain("0 of 2 edited");

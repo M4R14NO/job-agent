@@ -100,6 +100,7 @@ export default function CvJobAiPanel({
     <section aria-label="Next steps" hidden={!showSteps}>
       <h2>Next steps</h2>
       <CvRequirementCheck key={profileId} documentId={profileId} cvData={cvData} jobDescription={context.job_description || ""}
+        onPassageUndo={!onPassageAccept && passageEditor ? (...args) => passageEditor.current?.undo(...args) ?? false : undefined}
         onPassageAccept={onPassageAccept || (passageEditor ? (...args) => passageEditor.current?.accept(...args) ?? false : undefined)}
         model={selectedModel} lmTimeout={lmTimeout} outputLanguage={outputLanguage} />
       {!described && showSteps && <p>Add a job description to check job fit and open the cover letter.</p>}

@@ -4,7 +4,7 @@ import { cvSource } from "../workflow/cvPassages";
 
 const priority = { not_mentioned: 0, weak: 1, supported: 2 };
 
-export default function useCvRequirementCheck({ cvData, jobDescription = "", model, lmTimeout, onPassageAccept }) {
+export default function useCvRequirementCheck({ cvData, jobDescription = "", model, lmTimeout, onPassageAccept, onPassageUndo }) {
   const cvText = cvSource(cvData).join("\n");
   const snapshot = JSON.stringify([jobDescription, cvData]);
   const source = useRef({ snapshot, version: 0 });
@@ -76,12 +76,23 @@ export default function useCvRequirementCheck({ cvData, jobDescription = "", mod
     }
     // Only the editor's exact next draft may continue this batch; evidence stays tied to cvText.
     const expected = next && typeof next === "object" ? JSON.stringify([jobDescription, next]) : snapshot;
-    setResult({ ...result, edited: [...result.edited, item], lastEdit: { passage, text }, snapshot: expected,
+    setResult({ ...result, edited: [...result.edited, item], lastEdit: { passage, text, previous: captured.cvData }, snapshot: expected,
       version: captured.version + Number(expected !== snapshot) });
+    return true;
+  };
+  const undo = () => {
+    if (!result?.lastEdit || syncing || busy || stale || !onPassageUndo?.(cvData, result.lastEdit.previous)) {
+      setError("Cannot undo this edit. Check the current CV before continuing.");
+      return false;
+    }
+    const previous = JSON.stringify([jobDescription, result.lastEdit.previous]);
+    setResult({ ...result, lastEdit: null, edited: result.edited.slice(0, -1),
+      snapshot: previous, version: result.version + Number(previous !== snapshot) });
+    setError("");
     return true;
   };
   return {
     check, busy: busy || syncing, syncing, error, missing, result, stale, toggleSkip,
-    captureSource, isCurrentSource, acceptPassage, sourceVersion: source.current.version
+    captureSource, isCurrentSource, acceptPassage, undo, sourceVersion: source.current.version
   };
 }

@@ -13,9 +13,9 @@ const CATEGORIES = {
 const sourcePrefix = (source, offset) => Array.from(source).slice(0, offset).join("");
 const lineNumber = (source, offset) => sourcePrefix(source, offset).split("\n").length;
 
-export default function CvRequirementCheck({ documentId, cvData, jobDescription, model, lmTimeout, outputLanguage, onPassageAccept }) {
-  const { check, busy, syncing, error, missing, result, stale, captureSource, isCurrentSource, acceptPassage, sourceVersion, toggleSkip } = useCvRequirementCheck({
-    cvData, jobDescription, model, lmTimeout, onPassageAccept
+export default function CvRequirementCheck({ documentId, cvData, jobDescription, model, lmTimeout, outputLanguage, onPassageAccept, onPassageUndo }) {
+  const { check, busy, syncing, error, missing, result, stale, captureSource, isCurrentSource, acceptPassage, undo, sourceVersion, toggleSkip } = useCvRequirementCheck({
+    cvData, jobDescription, model, lmTimeout, onPassageAccept, onPassageUndo
   });
   const [selection, setSelection] = useState(null);
   const status = useContext(CvPassageStatus);
@@ -82,6 +82,8 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
           {next && !stale && <Button colorPalette="blue" disabled={busy} onClick={() => open(next)}>Next requirement</Button>}
           <Button variant="outline" disabled={busy || missing.length > 0}
             onClick={() => { setSelection(null); check(); }}>Recheck requirements</Button>
+          {onPassageUndo && !stale && <Button variant="ghost" disabled={busy}
+            onClick={() => { if (undo()) back(); }}>Undo change</Button>}
         </div> : !selectionStale && <CvRequirementGuide item={selection.item} result={result} cvData={cvData}
           documentId={documentId} model={model} lmTimeout={lmTimeout} sourceVersion={sourceVersion} outputLanguage={outputLanguage}
           back={back} skip={() => { toggleSkip(selection.item); back(); }}
