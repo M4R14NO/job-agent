@@ -12,7 +12,7 @@ const CATEGORIES = {
 const sourcePrefix = (source, offset) => Array.from(source).slice(0, offset).join("");
 const lineNumber = (source, offset) => sourcePrefix(source, offset).split("\n").length;
 
-export default function CvRequirementCheck({ documentId, cvData, jobDescription, model, lmTimeout, onPassageAccept }) {
+export default function CvRequirementCheck({ documentId, cvData, jobDescription, model, lmTimeout, outputLanguage, onPassageAccept }) {
   const { check, busy, syncing, error, missing, result, stale, captureSource, isCurrentSource, acceptPassage, sourceVersion, toggleSkip } = useCvRequirementCheck({
     cvData, jobDescription, model, lmTimeout, onPassageAccept
   });
@@ -79,7 +79,7 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
           <Button variant="outline" disabled={busy || missing.length > 0}
             onClick={() => { setSelection(null); check(); }}>Recheck requirements</Button>
         </div> : !selectionStale && <CvRequirementGuide item={selection.item} result={result} cvData={cvData}
-          documentId={documentId} model={model} lmTimeout={lmTimeout} sourceVersion={sourceVersion}
+          documentId={documentId} model={model} lmTimeout={lmTimeout} sourceVersion={sourceVersion} outputLanguage={outputLanguage}
           back={back} skip={() => { toggleSkip(selection.item); back(); }}
           accept={(target, text) => acceptPassage(selection.source, target, text, selection.item)} />}
       </section>}

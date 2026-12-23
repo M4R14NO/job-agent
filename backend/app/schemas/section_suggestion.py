@@ -9,6 +9,7 @@ class SectionSuggestionRequest(BaseModel):
     requirement: str = Field(default="", max_length=2000)
     job_quote: str = Field(default="", max_length=10000)
     experience: str = Field(default="", max_length=20000)
+    output_language: str | None = None
 
 
 class SectionSuggestionResponse(BaseModel):

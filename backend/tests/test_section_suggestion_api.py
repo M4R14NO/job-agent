@@ -10,6 +10,27 @@ from app.services import lmstudio_client
 client = TestClient(main.app)
 
 
+@pytest.mark.parametrize("supported,language_ok,status", [(True, True, 200), (False, True, 502), (True, False, 502)])
+def test_guided_translation_checks_only_supplied_facts(monkeypatch, supported, language_ok, status):
+    monkeypatch.setenv("AUTH_ENABLED", "0")
+    calls = []
+
+    def completion(**kwargs):
+        calls.append(kwargs["messages"])
+        if len(calls) == 1:
+            return json.dumps({"suggestion": "Fine-tuned transformer models.", "reason": "Describes training."})
+        return "```json\n" + json.dumps({"supported": supported, "correct_language": language_ok}) + "\n```"
+
+    monkeypatch.setattr(lmstudio_client, "chat_completion", completion)
+    response = client.post("/cv/suggest-section", json={
+        "model": "test", "text": "", "section": "New bullet", "experience": "Transformermodelle angepasst",
+        "requirement": "Train GPT", "output_language": "English",
+    })
+    assert response.status_code == status
+    assert "english" in calls[0][0]["content"]
+    assert "GPT" not in calls[1][1]["content"]
+
+
 @pytest.mark.parametrize("text", ["Built Python APIs.", ""])
 def test_requirement_context_is_not_evidence_but_own_experience_is(monkeypatch, text):
     monkeypatch.setenv("AUTH_ENABLED", "0")

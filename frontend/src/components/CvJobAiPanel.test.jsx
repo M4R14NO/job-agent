@@ -126,7 +126,7 @@ it.each([
     cv_quote: "Python APIs", job_start: 0, job_end: 20, cv_start: start, cv_end: end,
   }] });
   api.suggestCvSection.mockResolvedValue({ suggestion: "Built APIs with Python.", reason: "Highlights Python." });
-  await mount({ cvData, onPassageAccept });
+  await mount({ cvData, onPassageAccept, outputLanguage: "english" });
   await click("Check requirements");
   await click("Improve wording");
   await click("Find best placement");
@@ -134,7 +134,7 @@ it.each([
   expect(api.suggestCvSection).not.toHaveBeenCalled();
   await click("Generate suggestion");
   expect(api.suggestCvSection).toHaveBeenCalledWith(expect.objectContaining({
-    text, requirement: "Python", job_quote: "Use Python for APIs.",
+    text, requirement: "Python", job_quote: "Use Python for APIs.", output_language: "english",
   }));
   await click("Replace text");
   expect(onPassageAccept).toHaveBeenCalledExactlyOnceWith(

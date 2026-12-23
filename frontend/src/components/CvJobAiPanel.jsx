@@ -101,7 +101,7 @@ export default function CvJobAiPanel({
       <h2>Next steps</h2>
       <CvRequirementCheck key={profileId} documentId={profileId} cvData={cvData} jobDescription={context.job_description || ""}
         onPassageAccept={onPassageAccept || (passageEditor ? (...args) => passageEditor.current?.accept(...args) ?? false : undefined)}
-        model={selectedModel} lmTimeout={lmTimeout} />
+        model={selectedModel} lmTimeout={lmTimeout} outputLanguage={outputLanguage} />
       {!described && showSteps && <p>Add a job description to check job fit and open the cover letter.</p>}
       <div className="cv-job-tools">
         {onAdapt ? <Button variant="outline" disabled={busy || adaptationDisabled} onClick={onAdapt}><Sparkles size={16}/>Adapt CV to new job</Button>

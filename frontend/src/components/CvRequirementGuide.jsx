@@ -11,7 +11,7 @@ function Steps({ current }) {
 }
 
 export default function CvRequirementGuide({
-  item, result, cvData, back, skip, accept, documentId, model, lmTimeout, sourceVersion
+  item, result, cvData, back, skip, accept, documentId, model, lmTimeout, sourceVersion, outputLanguage
 }) {
   const [notes, setNotes] = useState("");
   const [placing, setPlacing] = useState(false);
@@ -62,7 +62,7 @@ export default function CvRequirementGuide({
     </> : !target || needsNotes ? <>
       {placement(false)}
       <Button disabled>Generate suggestion</Button>
-    </> : <CvSectionSuggestion documentId={`${documentId}/${path}`} placement={target}
+    </> : <CvSectionSuggestion documentId={`${documentId}/${path}`} placement={target} outputLanguage={outputLanguage}
       section={target.label.slice(0, 200)} text={target.text} model={model} lmTimeout={lmTimeout}
       requirement={item.requirement} jobQuote={item.job_quote} experience={notes.trim()}
       sourceVersion={sourceVersion} onReject={back} onAccept={(text) => accept(target, text.trim())}>

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { suggestCvSection } from "../api/llm";
 
-export default function useCvSectionSuggestion({ documentId, section, text, model, lmTimeout, onAccept, requirement, jobQuote, experience, sourceVersion }) {
+export default function useCvSectionSuggestion({ documentId, section, text, model, lmTimeout, onAccept, requirement, jobQuote, experience, sourceVersion, outputLanguage }) {
   const current = useRef({ documentId, text, version: 0 });
-  const context = JSON.stringify([requirement, jobQuote, experience, sourceVersion]);
+  const context = JSON.stringify([requirement, jobQuote, experience, sourceVersion, outputLanguage]);
   if (current.current.documentId !== documentId || current.current.text !== text || current.current.context !== context) {
     current.current = { documentId, text, context, version: current.current.version + 1 };
   }
@@ -44,7 +44,7 @@ export default function useCvSectionSuggestion({ documentId, section, text, mode
     setEditing(false);
     try {
       const result = await suggestCvSection({ text, section, model, lm_timeout: lmTimeout,
-        ...(requirement ? { requirement, job_quote: jobQuote, experience: experience || "" } : {}) });
+        ...(requirement ? { requirement, job_quote: jobQuote, experience: experience || "", output_language: outputLanguage } : {}) });
       if (id !== attempt.current) return;
       if (snapshot.version !== current.current.version) {
         setError("The section changed while the suggestion was loading. Please retry.");
