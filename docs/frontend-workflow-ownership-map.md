@@ -289,7 +289,10 @@ AI generation/adaptation remains an explicit action.
 
 The **My CVs** rail entry opens the library. `CvProfileList.jsx` owns responsive browsing, search,
 status filtering, sorting and ID-bound row actions for management, and selection
-for W1 branching. `CvDesignThumbnail.jsx` displays lazy, local template samples
+for W1 branching. In My CVs, the tree and Starting CV label identify origins
+without a permanent blue row background. Only the document tree scrolls;
+in short panes the controls scroll with it instead of competing for space.
+`CvDesignThumbnail.jsx` displays lazy, local template samples
 recolored with each document's saved theme color. These are explicitly labeled
 design previews, not PDF content or PDF freshness indicators. Unknown templates
 and image/display failures keep a neutral, fixed-size placeholder without

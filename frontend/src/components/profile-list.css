@@ -239,6 +239,65 @@
   list-style: none;
 }
 
+/* Let the document tree take the space left after the rail and wrapping controls. */
+.app-shell:has(.cv-entry:not(.has-workspace) .cv-library-views + :not([hidden]) .cv-library) {
+  min-height: 100dvh;
+
+  @media (min-height: 361px) {
+    & .app-grid {
+      height: 100dvh;
+      min-height: 0;
+    }
+  }
+
+  & .app-rail {
+    max-height: 100dvh;
+  }
+
+  & :is(.app-main, .create-layout, .cv-entry, .cv-entry-panel) {
+    min-height: 0;
+  }
+
+  & .cv-entry {
+    align-self: stretch;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  & .cv-entry-panel > :has(> .cv-library-views):not([hidden]) {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  & .cv-library-views + div {
+    min-height: 0;
+    overflow-y: auto;
+    @media (min-height: 361px) {
+      container-type: size;
+    }
+  }
+
+  & .cv-library-tree {
+    max-height: none;
+    overflow: visible;
+  }
+
+  /* In short panes scroll the controls with the rows rather than squeezing them out. */
+  @container (min-height: 360px) {
+    & .cv-library {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    & .cv-library-tree {
+      overflow-y: auto;
+    }
+
+  }
+}
+
 .cv-library-tree {
   --step: 38px;
   --line: var(--chakra-colors-gray-400);
@@ -402,7 +461,7 @@
   background: var(--chakra-colors-workspace-canvas);
 }
 
-.cv-library-tree > li > .cv-library-row:has(.cv-library-collapse) {
+.is-job-mode .cv-library-tree > li > .cv-library-row:has(.cv-library-collapse) {
   background: var(--chakra-colors-workspace-subtle);
   border-radius: var(--chakra-radii-md);
 }
