@@ -512,11 +512,11 @@ body {
 }
 
 .cv-template-card {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--chakra-colors-workspace-border);
   border-radius: 16px;
   padding: 14px;
   text-align: left;
-  background: #ffffff;
+  background: var(--chakra-colors-workspace-surface);
   display: grid;
   gap: 10px;
   align-content: start;
@@ -525,8 +525,25 @@ body {
 }
 
 .cv-template-card.is-selected {
-  border-color: #2563eb;
-  box-shadow: 0 12px 20px rgba(37, 99, 235, 0.18);
+  border-color: var(--chakra-colors-workspace-accent);
+  box-shadow: inset 0 0 0 1px var(--chakra-colors-workspace-accent);
+}
+
+.cv-template-card:focus-visible {
+  outline: 2px solid var(--chakra-colors-workspace-accent);
+  outline-offset: 2px;
+}
+
+.cv-template-selection {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--chakra-colors-workspace-muted);
+}
+
+.cv-template-card.is-selected .cv-template-selection {
+  color: var(--chakra-colors-workspace-accent);
 }
 
 .cv-template-preview {

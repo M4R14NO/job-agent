@@ -1,4 +1,16 @@
 import { Button } from "@chakra-ui/react";
+import { Check, ChevronDown, Palette } from "lucide-react";
+import { TemplateCards } from "./cvNewbie/TemplateStep";
+import { DEFAULT_TEMPLATE_THEME_COLORS, normalizeHexColor } from "../workflow/profiles/profilePayloadUtils";
+
+const ACCENT_COLORS = [
+  { name: "Red", value: "#C0392B" },
+  { name: "Blue", value: "#496E8C" },
+  { name: "Green", value: "#27745A" },
+  { name: "Purple", value: "#74549A" },
+  { name: "Amber", value: "#986719" },
+  { name: "Charcoal", value: "#374151" }
+];
 
 export default function CvDesignControls({
   templateId,
@@ -18,23 +30,49 @@ export default function CvDesignControls({
   onHipsterHeaderTitleSizeChange,
   hipsterHeaderSubtitleSize,
   onHipsterHeaderSubtitleSizeChange,
-  disabled = false,
-  onTemplateKeyDown
+  disabled = false
 }) {
   const supported = templateId === "awesomecv" || templateId === "hipstercv";
+  const color = normalizeHexColor(themeColor, DEFAULT_TEMPLATE_THEME_COLORS[templateId]);
+  const selectedColor = ACCENT_COLORS.find((option) => option.value === color);
+  const resetDesign = () => {
+    onThemeColorChange?.(DEFAULT_TEMPLATE_THEME_COLORS[templateId]);
+    onShowProfileImageChange?.(true);
+    if (templateId === "hipstercv") {
+      onHipsterHeaderAlignChange?.("right");
+      onHipsterHeaderTitleSizeChange?.("Huge");
+      onHipsterHeaderSubtitleSizeChange?.("Large");
+    }
+  };
   return (
     <div className="cv-workspace-design">
-      {onTemplateIdChange && <label>Template
-        <select aria-label="Template" value={templateId} disabled={disabled} onKeyDown={onTemplateKeyDown}
-          onChange={(event) => onTemplateIdChange(event.target.value)}>
-          <option value="awesomecv">AwesomeCV</option>
-          <option value="hipstercv">HipsterCV</option>
-        </select>
-      </label>}
-      {supported && onThemeColorChange && <label>Color
-        <input type="color" aria-label="Theme color" value={themeColor || "#496E8C"} disabled={disabled}
-          onChange={(event) => onThemeColorChange(event.target.value)} />
-      </label>}
+      {onTemplateIdChange && <section className="cv-design-section">
+        <h2>Template</h2>
+        <TemplateCards cvTemplateId={templateId} onCvTemplateIdChange={onTemplateIdChange}
+          themeColor={color} disabled={disabled} />
+      </section>}
+      {supported && onThemeColorChange && <section className="cv-design-section">
+        <h2>Accent color</h2>
+        <div className="cv-color-palette" role="group" aria-label="Accent color palette">
+          {ACCENT_COLORS.map((option) => <Button key={option.value} variant="outline"
+            className="cv-color-option" aria-label={`${option.name} ${option.value}`}
+            aria-pressed={color === option.value} disabled={disabled}
+            onClick={() => onThemeColorChange(option.value)}>
+            <span className="cv-color-swatch" style={{ backgroundColor: option.value }} aria-hidden="true" />
+            {option.name}
+            {color === option.value && <Check size={16} aria-hidden="true" />}
+          </Button>)}
+          <label className="cv-color-custom" data-selected={!selectedColor} data-disabled={disabled}
+            title="Choose a custom accent color">
+            <Palette size={18} aria-hidden="true" />
+            Custom
+            {!selectedColor && <Check size={16} aria-hidden="true" />}
+            <input type="color" aria-label="Theme color" value={color} disabled={disabled}
+              onChange={(event) => onThemeColorChange(event.target.value)} />
+          </label>
+        </div>
+        <p className="helper" role="status">Selected: {selectedColor?.name || "Custom"} {color}</p>
+      </section>}
       {supported && onShowProfileImageChange && <div className="cv-photo-controls">
         <Button variant="ghost" className="cv-photo-switch" role="switch" aria-label="Show profile image"
           aria-checked={hasProfileImage && showProfileImage !== false} disabled={disabled || !hasProfileImage}
@@ -59,7 +97,9 @@ export default function CvDesignControls({
           disabled={disabled || isUploadingProfileImage} onClick={onClearProfileImage}>Remove photo</Button>}
         {imageStatus && <p role="status">{imageStatus}</p>}
       </div>}
-      {templateId === "hipstercv" && <>
+      {templateId === "hipstercv" && (onHipsterHeaderAlignChange || onHipsterHeaderTitleSizeChange || onHipsterHeaderSubtitleSizeChange) && <details className="cv-design-typography">
+        <summary>Typography <ChevronDown size={16} aria-hidden="true" /></summary>
+        <div className="cv-design-section">
         {onHipsterHeaderAlignChange && <label>Text align
           <select aria-label="Text align" value={hipsterHeaderAlign || "right"} disabled={disabled}
             onChange={(event) => onHipsterHeaderAlignChange(event.target.value)}>
@@ -79,7 +119,13 @@ export default function CvDesignControls({
             <option value="normalsize">Normal</option><option value="large">large</option><option value="Large">Large</option>
           </select>
         </label>}
-      </>}
+        </div>
+      </details>}
+      {supported && (onThemeColorChange || onShowProfileImageChange || (templateId === "hipstercv" &&
+        (onHipsterHeaderAlignChange || onHipsterHeaderTitleSizeChange || onHipsterHeaderSubtitleSizeChange))) &&
+        <Button variant="outline" className="cv-design-reset" disabled={disabled} onClick={resetDesign}>
+          Reset to template defaults
+        </Button>}
     </div>
   );
 }

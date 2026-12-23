@@ -98,6 +98,16 @@ Required invariants:
     Changes use the existing save/render payloads and explicit Update preview.
     The non-workspace PDF card also reuses these controls rather than maintaining
     a second set of template settings.
+    Design and the wizard's Template step reuse `TemplateCards` with named previews,
+    a visible selection check and `aria-pressed`. Design offers named accent presets
+    and a distinct dashed Custom picker in the same palette, with a textual hex
+    value. Both Design cards reuse the library's `CvDesignThumbnail` recoloring
+    with the active accent (sample layout, not CV content or PDF freshness).
+    Reset uses the existing active-CV
+    callbacks: template accent and photo visibility, plus HipsterCV header typography
+    only when supported. It never removes a photo, changes content/job fields or
+    switches templates. Typography is a native disclosure. Controls wrap and retain
+    at least 44 px touch targets; switching Edit/PDF preserves their controlled state.
 - `frontend/src/components/CvJobAiPanel.jsx`
   - Shared Job & AI editor in My CVs, standalone Create and W1 create/branch-review.
     Target-job fields are controlled by the active document's application context;
