@@ -22,7 +22,6 @@ export default function CreateCvView({ viewModel }) {
     cvDraftState,
     pdfPreviewUrl,
     isPdfGenerating,
-    isPdfDownloading,
     resolveTemplateThemeColor,
     onThemeColorChange,
     onShowProfileImageChange,
@@ -95,7 +94,6 @@ export default function CreateCvView({ viewModel }) {
       {...navigation}
       pdfUrl={pdfPreviewUrl}
       isGenerating={isPdfGenerating}
-      isDownloading={isPdfDownloading}
       onUpdatePreview={onUpdatePdfPreview}
       onDownload={onDownloadPdf}
       pendingPreviewSaveCount={unsyncedSaveCount}
@@ -148,7 +146,6 @@ export default function CreateCvView({ viewModel }) {
           previewIsStale={previewIsStale}
           pdfUrl={pdfPreviewUrl}
           isGenerating={isPdfGenerating}
-          isDownloading={isPdfDownloading}
           onUpdate={onUpdatePdfPreview}
           onDownload={onDownloadPdf}
           unsyncedSaveCount={unsyncedSaveCount}

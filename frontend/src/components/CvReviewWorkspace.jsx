@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Badge, Button, IconButton } from "@chakra-ui/react";
+import { Button, IconButton } from "@chakra-ui/react";
 import { ArrowLeft, Check, ChevronDown, Download, FileText, MoreHorizontal, RefreshCw, Save, Minus, Plus, MoveHorizontal } from "lucide-react";
 import { CV_OUTPUT_LANGUAGES } from "../constants/outputLanguages";
 import "./review-workspace.css";
@@ -20,7 +20,6 @@ export default function CvReviewWorkspace({
   navigationBusy = false,
   pdfUrl,
   isGenerating,
-  isDownloading,
   onUpdatePreview,
   onDownload,
   pendingPreviewSaveCount = 0,
@@ -85,8 +84,14 @@ export default function CvReviewWorkspace({
     };
   }, [hasDraft]);
   const isSaving = saveState?.status === "saving";
+  const downloadBlocked = !pdfUrl || previewIsStale || isGenerating || Boolean(pdfError);
+  const downloadHint = isGenerating ? "Updating preview before download..."
+    : !onUpdatePreview && !pdfError && (!pdfUrl || previewIsStale) ? "Preparing CV for preview..."
+    : pdfError ? "Retry preview before downloading"
+      : !pdfUrl || previewIsStale ? "Update preview before downloading"
+        : "Download PDF uses the current preview";
   const saveLabel = {
-    saving: "Saving changes...",
+    saving: saveState?.editedWhileSaving ? "Saving previous edits... New changes unsaved" : "Saving changes...",
     error: "Changes not saved",
     pending: "Unsaved changes",
     saved: "All changes saved",
@@ -105,8 +110,7 @@ export default function CvReviewWorkspace({
     <div className="pdf-local-toolbar" role="group" aria-label="PDF preview toolbar">
       <div className="pdf-local-update">
         <Button size="sm" variant="outline" onClick={onUpdatePreview} disabled={isGenerating || !onUpdatePreview} aria-busy={isGenerating}>
-          <RefreshCw size={15} /> {pdfError ? "Retry preview" : "Update preview"}
-          {pendingPreviewSaveCount > 0 && <Badge colorPalette="orange" aria-label={`${pendingPreviewSaveCount} saves since preview`}>{pendingPreviewSaveCount}</Badge>}
+          <RefreshCw size={16} /> {pdfError ? "Retry preview" : "Update preview"}
         </Button>
         <span role="status" className="cv-workspace-preview-status" data-state={pdfError ? "error" : isGenerating ? "updating" : previewIsStale ? "stale" : "current"}>
           {isGenerating ? "Updating preview..." : pdfError ? "Preview failed" : !pdfUrl
@@ -165,10 +169,6 @@ export default function CvReviewWorkspace({
             {CV_OUTPUT_LANGUAGES.map((language) => <option key={language.value} value={language.value}>{language.label}</option>)}
           </select>
         </label>}
-          <p className="cv-workspace-save-state" data-state={saveState?.status} role="status">
-            {saveState?.status === "saved" ? <Check size={14} aria-hidden="true" /> : null}
-            {saveLabel}
-          </p>
         <div className="cv-workspace-actions">
           <Button
             variant="outline"
@@ -183,9 +183,8 @@ export default function CvReviewWorkspace({
             colorPalette="blue"
             size="sm"
             onClick={onDownload}
-            disabled={!pdfUrl || isGenerating || isDownloading}
-            loading={isDownloading}
-            title={!pdfUrl ? "Update the preview to enable PDF download" : undefined}
+            disabled={downloadBlocked}
+            aria-describedby={`${id}-download`}
           >
             <Download size={16} /> Download PDF
           </Button>
@@ -200,8 +199,8 @@ export default function CvReviewWorkspace({
             <button type="button" disabled={!onSave || !saveState?.canSave || isSaving} onClick={onSave}>
               {isSaving ? "Saving changes..." : saveState?.status === "error" ? "Retry save" : "Save changes"}
             </button>
-            <button type="button" disabled={!pdfUrl || isGenerating || isDownloading} onClick={onDownload}>
-              {isDownloading ? "Downloading..." : "Download PDF"}
+            <button type="button" disabled={downloadBlocked} aria-describedby={`${id}-download`} onClick={onDownload}>
+              Download PDF
             </button>
             {onOutputLanguageChange && <label>Output language
               <select aria-label="Menu output language" value={outputLanguage} onChange={(event) => onOutputLanguageChange(event.target.value)}>
@@ -218,6 +217,15 @@ export default function CvReviewWorkspace({
           </div>
         </details>
       </header>
+      <div className="cv-workspace-status" role="status">
+        <span className="cv-workspace-save-state" data-state={saveState?.status}>{saveLabel}</span>
+        {saveState?.savedRevision > 0 && <span>Last saved: version {saveState.savedRevision}</span>}
+        {saveState?.savedRevision === 0 && saveState.status !== "unsaved" && <span>Not saved yet</span>}
+        {pdfUrl && previewIsStale && pendingPreviewSaveCount > 0 && (
+          <span>{pendingPreviewSaveCount} {pendingPreviewSaveCount === 1 ? "save" : "saves"} since preview</span>
+        )}
+        <span id={`${id}-download`}>{downloadHint}</span>
+      </div>
       {wizardHeader?.status}
       {saveState?.error ? (
         <p className="cv-workspace-error" role="alert">{saveState.error} Your changes remain in this editor. Retry saving before leaving.</p>
