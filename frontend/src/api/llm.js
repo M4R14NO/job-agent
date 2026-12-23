@@ -152,6 +152,21 @@ export async function rewriteCvCanonical(payload) {
   return response.json();
 }
 
+export async function suggestCvSection(payload) {
+  const response = await apiFetch("/cv/suggest-section", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  await assertOk(response, "Section suggestion failed");
+  const result = await response.json();
+  if (typeof result.suggestion !== "string" || !result.suggestion.trim()
+    || typeof result.reason !== "string" || !result.reason.trim()) {
+    throw new Error("The model returned an invalid suggestion. Please retry.");
+  }
+  return result;
+}
+
 export async function validateCvCanonical(payload) {
   const response = await apiFetch("/cv/validate", {
     method: "POST",

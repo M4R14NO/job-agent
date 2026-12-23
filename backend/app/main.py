@@ -38,6 +38,8 @@ from .schemas.search import (
 from .schemas.auth import AuthStatusResponse, LoginRequest
 from .schemas.requirement_check import RequirementCheckRequest, RequirementCheckResponse
 from .services.requirement_check_service import check_requirements
+from .schemas.section_suggestion import SectionSuggestionRequest, SectionSuggestionResponse
+from .services.section_suggestion_service import suggest_section
 from .services.cv_mappers import get_deterministic_mapper, get_llm_mapper
 from .services.cv_service import (
     ALLOWED_DOC_TYPES,
@@ -670,6 +672,29 @@ def check_cv_requirements(
     except ValueError as exc:
         logger.warning(
             "Requirement check rejected unverifiable model output",
+            extra=build_pii_safe_log_extra(error=exc),
+        )
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/cv/suggest-section", response_model=SectionSuggestionResponse)
+def suggest_cv_section(
+    payload: SectionSuggestionRequest,
+    _current_user: str = Depends(require_authenticated_user),
+) -> SectionSuggestionResponse:
+    for value, label in ((payload.text, "Section text"), (payload.section, "Section"), (payload.model, "Model")):
+        if not value.strip():
+            raise HTTPException(status_code=400, detail=f"{label} is required")
+    try:
+        return suggest_section(
+            text=payload.text, section=payload.section, model=payload.model,
+            lm_timeout=payload.lm_timeout,
+        )
+    except RuntimeError as exc:
+        raise _lmstudio_error_response(str(exc)) from exc
+    except ValueError as exc:
+        logger.warning(
+            "Section suggestion rejected model output",
             extra=build_pii_safe_log_extra(error=exc),
         )
         raise HTTPException(status_code=502, detail=str(exc)) from exc

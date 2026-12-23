@@ -175,6 +175,16 @@ Required invariants:
     position, and a polite live region announces its new position and column.
     Touch disables dragging on the handle; scrolling alone cannot reorder.
     Buttons have at least 44 x 44 CSS px touch targets.
+- `frontend/src/components/CvSectionSuggestion.jsx` and
+  `frontend/src/hooks/useCvSectionSuggestion.js`
+  - Shared on-demand wording review beside text-bearing Content fields in all
+    workspace paths. Keeps original, proposal and reason separate; only confirmed
+    text calls the existing field-update boundary.
+  - Invalidates reviews after passage edits and ignores late responses after
+    CV switches, cancellation or unmount. Never owns saving or PDF rendering.
+  - The read-only `/cv/suggest-section` backend conservatively rejects novel
+    content vocabulary/numbers. See [section suggestions](cv-section-suggestions.md)
+    for the safety boundary and mobile validation procedure.
 
 Save status and PDF freshness are separate: an unsaved edit can already be visible in a
 manually refreshed preview, and a saved CV can still have an outdated PDF. Preview
