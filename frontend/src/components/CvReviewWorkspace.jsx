@@ -139,7 +139,9 @@ export default function CvReviewWorkspace({
         </header>}
         <FileText size={32} aria-hidden="true" />
         <h2>Ready to create your CV</h2>
-        <p>Generate a draft to start editing. You can then review each section and download your PDF.</p>
+        <p>{wizardHeader?.needsCvText
+          ? "Add CV text in step 3 to generate a draft."
+          : "Generate a draft to start editing. You can then review each section and download your PDF."}</p>
       </section>
     );
   }
@@ -163,7 +165,7 @@ export default function CvReviewWorkspace({
               </button>
             ))}
             {onNew && <button type="button" disabled={navigationBusy || saveState?.hasChanges}
-              onClick={(event) => { event.currentTarget.closest("details").open = false; onNew(); }}>New CV</button>}
+              onClick={(event) => { event.currentTarget.closest("details").open = false; onNew(); }}>Create CV</button>}
           </div>
         </details>
         {onOutputLanguageChange && <label className="cv-document-language">
@@ -209,7 +211,7 @@ export default function CvReviewWorkspace({
                 {CV_OUTPUT_LANGUAGES.map((language) => <option key={language.value} value={language.value}>{language.label}</option>)}
               </select>
             </label>}
-            {onNew && <button type="button" disabled={navigationBusy || saveState?.hasChanges} onClick={onNew}>New CV</button>}
+            {onNew && <button type="button" disabled={navigationBusy || saveState?.hasChanges} onClick={onNew}>Create CV</button>}
             {jobAi && <button type="button" onClick={(event) => {
               setMobilePane("edit"); selectTab("job-ai"); event.currentTarget.closest("details").open = false;
             }}>Job &amp; AI</button>}

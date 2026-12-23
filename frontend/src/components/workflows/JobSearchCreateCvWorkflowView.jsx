@@ -171,7 +171,7 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                     <p className="helper">Select one path to continue for this job.</p>
                     <div className="inline-actions">
                       <button type="button" className="cta cta-cv" onClick={handleChooseCreateJobCv}>
-                        Create new CV
+                        Create CV
                       </button>
                       <button type="button" className="secondary" onClick={handleChooseBranchJobCv}>
                         Branch from existing CV

@@ -1117,16 +1117,6 @@ export default function App() {
         minHeight="100vh"
       >
         <GridItem className="app-rail">
-          {authEnabled && (
-            <button
-              type="button"
-              className="rail-button rail-logout"
-              onClick={handleAuthLogout}
-            >
-              <span className="rail-icon"><LogOut size={19} aria-hidden="true" /></span>
-              <span>Logout</span>
-            </button>
-          )}
           {isScrapingEnabled && (
             <button
               type="button"
@@ -1171,6 +1161,16 @@ export default function App() {
             >
               <span className="rail-icon"><SlidersHorizontal size={19} aria-hidden="true" /></span>
               <span>Filters</span>
+            </button>
+          )}
+          {authEnabled && (
+            <button
+              type="button"
+              className="rail-button rail-logout"
+              onClick={handleAuthLogout}
+            >
+              <span className="rail-icon"><LogOut size={19} aria-hidden="true" /></span>
+              <span>Logout</span>
             </button>
           )}
         </GridItem>

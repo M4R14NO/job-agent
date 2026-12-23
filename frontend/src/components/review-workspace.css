@@ -1425,8 +1425,61 @@
   position: relative;
 }
 
-.cv-review-step-menu {
-  position: static;
+.cv-step-strip {
+  container-type: inline-size;
+  min-width: 0;
+  background: var(--chakra-colors-workspace-surface);
+}
+
+.is-review .cv-step-strip {
+  padding: 8px 12px 0;
+}
+
+.cv-step-strip h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cv-step-strip > div {
+  display: flex;
+  border-bottom: 1px solid var(--chakra-colors-workspace-border);
+}
+
+.cv-step-strip button {
+  display: flex;
+  flex: auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+  overflow-wrap: anywhere;
+}
+
+.cv-step-strip [aria-current="step"] {
+  color: var(--chakra-colors-workspace-accent);
+  border-bottom-color: currentColor;
+}
+
+.cv-step-strip button:focus-visible {
+  outline: 2px solid var(--chakra-colors-workspace-accent);
+  outline-offset: 1px;
+}
+
+@container (max-width: 680px) {
+  .cv-step-strip button {
+    flex: 1;
+  }
+
+  .cv-step-strip button span {
+    display: none;
+  }
 }
 
 .cv-review-navigation button,

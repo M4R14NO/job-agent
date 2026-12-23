@@ -665,7 +665,7 @@ export default function CvEntry({
           )}
           <Button size="sm" colorPalette="blue" disabled={busy || saveState?.hasChanges}
             onClick={() => onStartNewCv ? onStartNewCv() : openNewEntryDialog()}>
-            <Plus size={16} /> New CV
+            <Plus size={16} /> Create CV
           </Button>
         </div>
       ) : !isJobMode ? null : collapsible ? (
@@ -704,9 +704,9 @@ export default function CvEntry({
         {(!isJobMode || profileBrowserOpen) && (
           <div hidden={!isJobMode && Boolean(activeProfileId) && !profileBrowserOpen}>
           {!isJobMode && <div className="cv-library-views" role="group" aria-label="My CVs views">
-            <Button variant={showApplications ? "ghost" : "subtle"} aria-pressed={!showApplications} disabled={busy}
+            <Button variant="ghost" aria-pressed={!showApplications} disabled={busy}
               onClick={() => setShowApplications(false)}>Documents</Button>
-            <Button variant={showApplications ? "subtle" : "ghost"} aria-pressed={showApplications}
+            <Button variant="ghost" aria-pressed={showApplications}
               onClick={() => setShowApplications(true)}>Applications</Button>
           </div>}
           {!isJobMode && showApplications && <Applications profiles={cvProfiles} loading={profilesLoading}
@@ -1078,7 +1078,7 @@ export default function CvEntry({
 
       <CvIdModal
         isOpen={newEntryDialogOpen}
-        title={newEntryDialogMode === "assign-id" ? "Choose CV id" : "Create new CV"}
+        title={newEntryDialogMode === "assign-id" ? "Choose CV id" : "Create CV"}
         helperText={newEntryDialogMode === "assign-id"
           ? "Choose the CV id for this working copy. Nothing is saved yet."
           : "Choose a CV id to create and save a new entry immediately."}

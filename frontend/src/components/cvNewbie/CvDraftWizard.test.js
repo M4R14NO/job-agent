@@ -94,8 +94,16 @@ describe("CV wizard model availability", () => {
       },
     }));
 
-    expect(markup).toContain("Choose a CV template");
+    expect(markup).toContain("1/5 · Template");
     expect(markup).not.toContain('id="model"');
+  });
+
+  it("names the job-detail creation action like the standalone entry", () => {
+    const markup = render(createElement(JobSearchCreateCvWorkflowView, {
+      viewModel: { selectedJob: { title: "Engineer" }, showActionsPanel: true,
+        showJobCvEntryPanel: true, isJobCvChoiceStep: true }
+    }));
+    expect(markup).toContain(">Create CV</button>");
   });
 
   it.each([false, true])("renders the W1 wizard (branch review: %s)", (branchReviewMode) => {
@@ -113,7 +121,8 @@ describe("CV wizard model availability", () => {
       },
     }));
 
-    expect(markup).toContain(branchReviewMode ? "Adapt CV to new job" : "Choose a CV template");
+    expect(markup).toContain(branchReviewMode ? "5/5 · Review" : "1/5 · Template");
+    if (branchReviewMode) expect(markup).toContain("Adapt CV to new job");
     expect(markup).not.toContain('id="model"');
   });
 });

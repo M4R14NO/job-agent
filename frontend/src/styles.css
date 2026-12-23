@@ -102,9 +102,17 @@ body {
 .rail-button.is-active {
   background: var(--chakra-colors-workspace-subtle);
   color: var(--chakra-colors-workspace-accent);
+  border-inline-start: 3px solid currentColor;
+}
+
+.rail-button:focus-visible {
+  outline: 2px solid var(--chakra-colors-workspace-accent);
 }
 
 .rail-logout {
+  margin-top: auto;
+  border-radius: 0;
+  border-top: 1px solid var(--chakra-colors-workspace-border);
   color: var(--chakra-colors-workspace-muted);
 }
 
@@ -3209,6 +3217,17 @@ body:has(.modal[open]) {
     border-bottom: 1px solid #e6e6e6;
     position: sticky;
     top: 0;
+  }
+
+  .rail-button.is-active {
+    border-inline-start: 0;
+    border-bottom: 3px solid currentColor;
+  }
+
+  .rail-logout {
+    margin-top: 0;
+    border-top: 0;
+    border-inline-start: 1px solid var(--chakra-colors-workspace-border);
   }
 
   .app-sidebar-wrap {
