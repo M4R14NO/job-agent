@@ -23,3 +23,6 @@ class RequirementEvidence(BaseModel):
 
 class RequirementCheckResponse(BaseModel):
     requirements: list[RequirementEvidence]
+    complete: bool = True
+    rejected_count: int = 0
+    warning: str | None = None
