@@ -214,12 +214,15 @@ Required invariants:
   - Owns preview request exclusion and successful-render acknowledgement. Keeps the previous PDF while updating or on failure, ignores superseded responses, and subtracts only the successful saves captured when the render started.
 - `frontend/src/components/CvReview.jsx`
   - Workspace Content uses one compact accordion across My CVs, standalone Create
-    and W1 create/branch-review. Jump to section opens the selected section and
-    focuses its first editable field (or heading). Collapse all and section
+    and W1 create/branch-review. A sticky toolbar combines Jump to section,
+    Add section, Organize sections and Collapse all. Jump opens the selected
+    section and focuses its first editable field (or heading). Collapse all and section
     headings use native keyboard-operable buttons.
   - Closed headings show a content summary or entry count and indicate invalid
     fields. Section bodies stay mounted; collapsing does not change content,
-    section order or PDF visibility. Hide/Show in PDF remain explicit actions.
+    section order or PDF visibility. Header visibility and the section actions
+    menu (Rename) work without toggling expansion. Hidden sections remain
+    labelled and can be restored from the header or Add section.
   - Optional personal/contact fields live in Additional details, a native
     disclosure independent of their existing PDF visibility controls.
   - Supplies supported sections, labels and template-column orders to

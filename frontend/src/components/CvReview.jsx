@@ -2,10 +2,12 @@ import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Progress, Spinner } from "@chakra-ui/react";
 import {
   Check,
+  ChevronsDownUp,
   ChevronDown,
   ChevronRight,
   Eye,
   EyeOff,
+  MoreHorizontal,
   Pencil,
   Save,
   Sparkles,
@@ -22,7 +24,7 @@ import {
 } from "../api/llm";
 import { useCvReviewOverwriteDialogController } from "../hooks/useCvDialogsController";
 import OverwriteConfirmationModal from "./OverwriteConfirmationModal";
-import CvSectionControls from "./CvSectionControls";
+import CvSectionControls, { SectionMenu } from "./CvSectionControls";
 import CvSectionSuggestion from "./CvSectionSuggestion";
 import CvPassageContext from "./CvPassageContext";
 import { cvPassages, replaceCvPassage } from "../workflow/cvPassages";
@@ -843,6 +845,7 @@ export default function CvReview({
   const [focusedSection, setFocusedSection] = useState("basics");
   const sectionRefs = useRef({});
   const pendingSectionFocus = useRef(null);
+  const pendingVisibilityFocus = useRef(null);
   const [sectionErrors, setSectionErrors] = useState({});
   const isHipsterTemplate = templateId === "hipstercv";
   const resolvedInitialProfileId = canonical?.profile_id || initialProfileId || "default";
@@ -934,7 +937,7 @@ export default function CvReview({
     const target = section.querySelector("input:not(:disabled), textarea:not(:disabled), select:not(:disabled)")
       || section.querySelector(".workspace-section-toggle");
     target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "center", inline: "nearest" });
+    section.scrollIntoView({ block: "start", inline: "nearest" });
   }, [focusedSection, expandedSections]);
 
   useEffect(() => {
@@ -1217,6 +1220,13 @@ export default function CvReview({
   ]);
 
   const enabledSections = useMemo(() => new Set(currentSectionOrder), [currentSectionOrder]);
+  useEffect(() => {
+    const button = pendingVisibilityFocus.current;
+    if (!button) return;
+    pendingVisibilityFocus.current = null;
+    button.focus({ preventScroll: true });
+    button.scrollIntoView({ block: "nearest" });
+  }, [enabledSections]);
   const hiddenSectionKeys = useMemo(
     () => SECTION_KEYS.filter((key) => !enabledSections.has(key)),
     [enabledSections]
@@ -1512,14 +1522,16 @@ export default function CvReview({
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const renameFocus = (key) => (button) => {
+    if (button && restoreLabelFocus.current === key) {
+      restoreLabelFocus.current = null;
+      button.focus({ preventScroll: true });
+    }
+  };
+
   const renameTrigger = (key) => ({
     onClick: () => setEditingLabelKey(key),
-    ref: (button) => {
-      if (button && restoreLabelFocus.current === key) {
-        restoreLabelFocus.current = null;
-        button.focus({ preventScroll: true });
-      }
-    }
+    ref: renameFocus(key)
   });
 
   const renderTitleEditor = (key) => (
@@ -1540,18 +1552,44 @@ export default function CvReview({
       ? [formData.first_name, formData.last_name].filter(Boolean).join(" ") || "Name and contact details"
       : typeof source === "string" ? source.trim().slice(0, 80) || "No content yet" : countLabel;
     const isOpen = Boolean(expandedSections[key]);
-    return <section key={key} className="workspace-cv-section"
-      ref={(element) => { sectionRefs.current[key] = element; }}>
-      {editingLabelKey === key && isOpen ? renderTitleEditor(key) : <button type="button" className="workspace-section-toggle"
+    const configurable = key !== "basics" && key !== "contact";
+    const hidden = configurable && !enabledSections.has(key);
+    const visibility = hidden ? "Show" : "Hide";
+    const heading = editingLabelKey === key ? renderTitleEditor(key) : <>
+      <button type="button" className="workspace-section-toggle"
         aria-label={count === null ? title : `${title}, ${countLabel}`}
         aria-describedby={sectionErrors[key] ? `${fieldId}-section-error-${key}` : undefined}
         aria-expanded={isOpen} aria-controls={`${fieldId}-section-${key}`}
         onClick={() => toggleExpandedSection(key)}>
         {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         <strong>{title}</strong>
-        <span className="workspace-section-summary">{summary}</span>
+        {hidden ? <span className="helper">Hidden from PDF</span>
+          : !isOpen && key !== "contact" && <span className="workspace-section-summary">{summary}</span>}
         {sectionErrors[key] && <span id={`${fieldId}-section-error-${key}`} className="workspace-section-error">Check fields</span>}
-      </button>}
+      </button>
+      {configurable &&
+        <button type="button" className="icon-button" aria-label={`${visibility} ${title} in PDF`}
+          title={`${visibility} in PDF`} onClick={(event) => {
+            pendingVisibilityFocus.current = event.currentTarget;
+            toggleSectionInReview(key);
+          }}>
+          {hidden ? <Eye size={16} /> : <EyeOff size={16} />}
+        </button>}
+      {key !== "basics" &&
+        <SectionMenu className="cv-document-menu cv-document-overflow">
+          <summary className="ghost" aria-label={`${title} actions`} title="Section actions" ref={renameFocus(key)}>
+            <MoreHorizontal size={16} />
+          </summary>
+          <div className="cv-document-popover">
+            <button type="button" className="ghost" title="Rename section" onClick={() => setEditingLabelKey(key)}>
+              <Pencil size={16} /> Rename
+            </button>
+          </div>
+        </SectionMenu>}
+    </>;
+    return <section key={key} className="workspace-cv-section"
+      ref={(element) => { sectionRefs.current[key] = element; }}>
+      <div className="workspace-section-head">{heading}</div>
       <div id={`${fieldId}-section-${key}`} className="workspace-section-body" hidden={!isOpen}>
         {content}
         {sectionErrors[key] && <p className="workspace-section-error" role="alert">Check the highlighted or invalid fields in this section.</p>}
@@ -3427,6 +3465,7 @@ export default function CvReview({
     );
   };
 
+  const contactHeading = sectionLabelOverrides.contact || "Contact heading";
   const renderHipsterContactLabelCard = () => {
     const key = "contact";
     const contactValues = [
@@ -3439,7 +3478,7 @@ export default function CvReview({
 
     return (
       <div key="preview-sidebar-contact" className="preview-card">
-        <div className="preview-card-header">
+        {!workspaceMode && <div className="preview-card-header">
           <div className="preview-card-title">
             {editingLabelKey === key ? renderTitleEditor(key) : (
               <button
@@ -3453,7 +3492,7 @@ export default function CvReview({
               </button>
             )}
           </div>
-        </div>
+        </div>}
         {contactValues.length ? (
           <div className="preview-item">
             {contactValues.map((value, idx) => <p key={`contact-${idx}`}>{value}</p>)}
@@ -3534,48 +3573,52 @@ export default function CvReview({
 
       <div className="cv-step-panel">
         <fieldset className="cv-readonly-scope" disabled={readOnly}>
-        <div className="cv-step-content">
+        <div className="cv-step-content" onFocus={workspaceMode ? (event) => {
+          const tools = event.currentTarget.querySelector(".workspace-section-picker");
+          if (!tools || tools.contains(event.target)) return;
+          if (event.target.getBoundingClientRect().top < tools.getBoundingClientRect().bottom) {
+            event.target.scrollIntoView({ block: "nearest" });
+          }
+        } : undefined}>
           {!workspaceMode && !hasJobContext && (
             <p className="helper">No job details are loaded. Preview still renders from your CV form data.</p>
           )}
 
           {workspaceMode ? (
-            <div className="workspace-section-picker">
-              <label htmlFor={`${fieldId}-section`}>Jump to section</label>
+            <div className="workspace-section-picker" role="group" aria-label="Section tools">
               <select id={`${fieldId}-section`} aria-label="Jump to section" value=""
                 onChange={(event) => openWorkspaceSection(event.target.value)}>
                 <option value="" disabled>Jump to section...</option>
                 <option value="basics">Personal information</option>
-                {isHipsterTemplate ? <option value="contact">Contact heading</option> : null}
+                {isHipsterTemplate ? <option value="contact">{contactHeading}</option> : null}
                 {[...currentSectionOrder, ...hiddenSectionKeys].map((key) => (
                   <option key={key} value={key}>{sectionLabels[key] || SECTION_LABELS[key]}{enabledSections.has(key) ? "" : " (hidden)"}</option>
                 ))}
               </select>
-              <button type="button" className="ghost" onClick={() => {
+              <CvSectionControls
+                labels={sectionLabels}
+                hiddenSections={hiddenSectionKeys}
+                groups={isHipsterTemplate ? [
+                  { id: "sidebar", label: "Sidebar", order: hipsterSectionOrders.sidebar },
+                  { id: "main", label: "Main content", order: hipsterSectionOrders.main }
+                ] : [{ id: "single", label: "CV", order: sectionOrder }]}
+                onAdd={(key) => {
+                  toggleSection(key);
+                  openWorkspaceSection(key);
+                }}
+                onReorder={(zone, order) => {
+                  if (zone === "single") setSectionOrder(order);
+                  else if (zone === "sidebar") applyHipsterOrders(order, hipsterSectionOrders.main);
+                  else applyHipsterOrders(hipsterSectionOrders.sidebar, order);
+                }}
+                onEdit={openWorkspaceSection}
+              />
+              <button type="button" className="ghost" aria-label="Collapse all" title="Collapse all" onClick={() => {
                 setFocusedSection("basics");
                 setExpandedSections({});
-              }}>Collapse all</button>
+              }}><ChevronsDownUp size={16} /><span>Collapse all</span></button>
             </div>
           ) : null}
-
-          {workspaceMode && <CvSectionControls
-            labels={sectionLabels}
-            hiddenSections={hiddenSectionKeys}
-            groups={isHipsterTemplate ? [
-              { id: "sidebar", label: "Sidebar", order: hipsterSectionOrders.sidebar },
-              { id: "main", label: "Main content", order: hipsterSectionOrders.main }
-            ] : [{ id: "single", label: "CV", order: sectionOrder }]}
-            onAdd={(key) => {
-              toggleSection(key);
-              openWorkspaceSection(key);
-            }}
-            onReorder={(zone, order) => {
-              if (zone === "single") setSectionOrder(order);
-              else if (zone === "sidebar") applyHipsterOrders(order, hipsterSectionOrders.main);
-              else applyHipsterOrders(hipsterSectionOrders.sidebar, order);
-            }}
-            onEdit={openWorkspaceSection}
-          />}
 
           <div className="sub-card cv-rewrite-card">
             <div className="sub-card-header">
@@ -3626,25 +3669,14 @@ export default function CvReview({
           {workspaceMode && focusedSection !== "all" ? (
             <>
               {isHipsterTemplate && renderWorkspaceSection({
-                key: "contact", title: "Contact heading", content: renderHipsterContactLabelCard()
+                key: "contact", title: contactHeading, content: renderHipsterContactLabelCard()
               })}
               {[...currentSectionOrder, ...hiddenSectionKeys].map((key) => renderWorkspaceSection({
                 key,
                 title: sectionLabels[key] || SECTION_LABELS[key],
-                content: <>
-                  <div className="inline-actions">
-                    {editingLabelKey !== key && <button type="button" className="ghost" title="Rename section"
-                      {...renameTrigger(key)}>
-                      <Pencil size={14} /> Rename
-                    </button>}
-                    <button type="button" className="ghost" onClick={() => toggleSectionInReview(key)}>
-                      {enabledSections.has(key) ? <><EyeOff size={14} /> Hide in PDF</> : <><Eye size={14} /> Show in PDF</>}
-                    </button>
-                  </div>
-                  {enabledSections.has(key)
+                content: enabledSections.has(key)
                     ? previewPayload ? renderPreviewEditorSection(key) : renderSection(key)
-                    : <p className="helper">This section is hidden from the generated CV. Show it to edit.</p>}
-                </>
+                    : <p className="helper">This section is hidden from the generated CV. Show it to edit.</p>
               }))}
             </>
           ) : previewPayload ? (
