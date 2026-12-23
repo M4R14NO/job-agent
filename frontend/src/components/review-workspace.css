@@ -494,6 +494,160 @@
   min-width: 0;
 }
 
+.cv-design-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cv-workspace-design h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.cv-workspace-design .cv-template-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 12px;
+}
+
+.cv-workspace-design .cv-template-card {
+  min-width: 0;
+  padding: 10px;
+  border-radius: 8px;
+}
+
+.cv-workspace-design .cv-template-meta h3 {
+  font-size: 15px;
+}
+
+.cv-workspace-design .cv-template-meta .helper {
+  display: none;
+}
+
+.cv-workspace-design .cv-template-preview {
+  height: 140px;
+  width: 100%;
+  padding: 4px;
+  border-color: var(--chakra-colors-workspace-border);
+  border-radius: 4px;
+  background: var(--chakra-colors-workspace-canvas);
+  display: grid;
+  place-items: center;
+}
+
+.cv-workspace-design .cv-design-thumbnail {
+  width: auto;
+  height: 100%;
+  aspect-ratio: 144 / 204;
+  max-width: 100%;
+  border: 0;
+  border-radius: 0;
+  grid-column: auto;
+  grid-row: auto;
+}
+
+.cv-color-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cv-workspace-design :is(button, input, select, summary) {
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.cv-color-option {
+  padding: 8px 12px;
+}
+
+.cv-color-option[aria-pressed="true"] {
+  border-color: var(--chakra-colors-workspace-accent);
+  background: var(--chakra-colors-workspace-subtle);
+}
+
+.cv-workspace-design .cv-color-custom {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px dashed var(--chakra-colors-workspace-border);
+  border-radius: var(--chakra-radii-lg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cv-color-custom[data-selected="true"] {
+  border-color: var(--chakra-colors-workspace-accent);
+  background: var(--chakra-colors-workspace-subtle);
+}
+
+.cv-color-custom[data-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cv-color-custom:focus-within {
+  outline: 2px solid var(--chakra-colors-workspace-accent);
+  outline-offset: 2px;
+}
+
+.cv-workspace-design .cv-color-custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.cv-color-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--chakra-colors-workspace-border);
+  flex-shrink: 0;
+}
+
+.cv-design-typography {
+  border-block: 1px solid var(--chakra-colors-workspace-border);
+}
+
+.cv-design-typography > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  list-style: none;
+}
+
+.cv-design-typography > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cv-design-typography[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.cv-design-typography > .cv-design-section {
+  padding-block: 8px 16px;
+}
+
+.cv-workspace-design :is(input, select, summary):focus-visible {
+  outline: 2px solid var(--chakra-colors-workspace-accent);
+  outline-offset: 2px;
+}
+
+.cv-design-reset {
+  width: 100%;
+  white-space: normal;
+}
+
 .cv-photo-controls {
   display: grid;
   gap: 8px;

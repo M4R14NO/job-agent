@@ -211,13 +211,6 @@ export function PdfPreviewCard({
   zoom,
   previewIsStale = false
 }) {
-  const handleTemplateKeyDown = (event) => {
-    if (event.key === "Tab" && !event.shiftKey && !disabled && !isGenerating) {
-      event.preventDefault();
-      document.getElementById("pdf-update-preview-button")?.focus();
-    }
-  };
-
   const handleUpdateKeyDown = (event) => {
     if (event.key === "Tab" && !event.shiftKey && !disabled && !isGenerating) {
       event.preventDefault();
@@ -248,7 +241,6 @@ export function PdfPreviewCard({
             hipsterHeaderSubtitleSize={hipsterHeaderSubtitleSize}
             onHipsterHeaderSubtitleSizeChange={onHipsterHeaderSubtitleSizeChange}
             disabled={disabled || isGenerating}
-            onTemplateKeyDown={handleTemplateKeyDown}
           />
           <div className="pdf-preview-button-row">
             <button

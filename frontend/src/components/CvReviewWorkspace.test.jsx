@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChakraProvider } from "@chakra-ui/react";
 import { system } from "../theme";
@@ -9,11 +9,77 @@ import JobSearchCreateCvWorkflowView from "./workflows/JobSearchCreateCvWorkflow
 import CvDraftWizard from "./cvNewbie/CvDraftWizard";
 import CvNewbieFlow from "./cvNewbie/CvNewbieFlow";
 import CvReview from "./CvReview";
+import CvDesignControls from "./CvDesignControls";
 
 const render = (element) => renderToStaticMarkup(<ChakraProvider value={system}>{element}</ChakraProvider>);
 const workspace = (props) => render(<CvReviewWorkspace profileId="example-cv" onSave={() => {}} {...props} />);
 
 describe("shared review workspace", () => {
+  it("shows named template previews and non-color-only palette selection", () => {
+    const markup = render(<CvDesignControls templateId="hipstercv" themeColor="#27745a"
+      onTemplateIdChange={() => {}} onThemeColorChange={() => {}} />);
+    expect(markup).toMatch(/aria-pressed="true"[^>]*>[\s\S]*?HipsterCV/);
+    expect(markup).toContain('aria-label="Design preview for AwesomeCV, awesomecv, #27745A');
+    expect(markup).toContain('aria-label="Design preview for HipsterCV, hipstercv, #27745A');
+    expect(markup.match(/data-color="#27745A"/g)).toHaveLength(2);
+    expect(markup).toContain("Selected");
+    expect(markup).toMatch(/aria-label="Green #27745A" aria-pressed="true"/);
+    expect(markup).toMatch(/aria-label="Red #C0392B" aria-pressed="false"/);
+    expect(markup).toContain("Selected: Green #27745A");
+    expect(markup).toContain('aria-label="Theme color"');
+    const custom = render(<CvDesignControls templateId="awesomecv" themeColor="#123456"
+      onThemeColorChange={() => {}} />);
+    expect(custom).toContain("Selected: Custom #123456");
+    expect(custom).toContain('class="cv-color-custom" data-selected="true"');
+    expect(custom).not.toContain('aria-pressed="true"');
+  });
+
+  it.each(["awesomecv", "hipstercv"])("resets only supported design fields of active %s", (templateId) => {
+    const context = {
+      theme_color: "#123456", show_profile_image: false, header_text_align: "left",
+      header_title_size: "huge", header_subtitle_size: "large",
+      company: "Example", job_description: "Build services", profile_image: "/photo.png"
+    };
+    const colors = { awesomecv: "#123456", hipstercv: "#27745A" };
+    const onTemplateIdChange = vi.fn();
+    const controls = CvDesignControls({
+      templateId, onTemplateIdChange,
+      onThemeColorChange: (color) => { context.theme_color = color; colors[templateId] = color; },
+      onShowProfileImageChange: (show) => { context.show_profile_image = show; },
+      onHipsterHeaderAlignChange: (align) => { context.header_text_align = align; },
+      onHipsterHeaderTitleSizeChange: (size) => { context.header_title_size = size; },
+      onHipsterHeaderSubtitleSizeChange: (size) => { context.header_subtitle_size = size; }
+    });
+    const reset = controls.props.children.find((child) => child?.props?.className === "cv-design-reset");
+    reset.props.onClick();
+    expect(context).toEqual({
+      theme_color: templateId === "awesomecv" ? "#C0392B" : "#496E8C",
+      show_profile_image: true,
+      header_text_align: templateId === "hipstercv" ? "right" : "left",
+      header_title_size: templateId === "hipstercv" ? "Huge" : "huge",
+      header_subtitle_size: templateId === "hipstercv" ? "Large" : "large",
+      company: "Example", job_description: "Build services", profile_image: "/photo.png"
+    });
+    expect(colors[templateId === "awesomecv" ? "hipstercv" : "awesomecv"])
+      .toBe(templateId === "awesomecv" ? "#27745A" : "#123456");
+    expect(onTemplateIdChange).not.toHaveBeenCalled();
+  });
+
+  it("hides unsupported design settings and disables selections during rendering", () => {
+    const callbacks = {
+      onTemplateIdChange: () => {}, onThemeColorChange: () => {}, onShowProfileImageChange: () => {},
+      onHipsterHeaderAlignChange: () => {}, onHipsterHeaderTitleSizeChange: () => {}
+    };
+    const unsupported = render(<CvDesignControls templateId="unknown" {...callbacks} />);
+    expect(unsupported).not.toContain("Accent color");
+    expect(unsupported).not.toContain("Show photo");
+    expect(unsupported).not.toContain("Typography");
+    expect(unsupported).not.toContain("Reset to template defaults");
+    const disabled = render(<CvDesignControls templateId="hipstercv" disabled {...callbacks} />);
+    expect(disabled).toContain("Typography");
+    expect(disabled).toMatch(/<button[^>]*disabled=""[^>]*>[\s\S]*?HipsterCV/);
+    expect(disabled).toMatch(/<button[^>]*class="[^"]*cv-design-reset[^"]*"[^>]*disabled=""/);
+  });
   it("offers adding and accessible ordering without duplicating supported sections", () => {
     const markup = render(<CvReview workspaceMode templateId="hipstercv" canonical={{
       profile_id: "sections-cv",

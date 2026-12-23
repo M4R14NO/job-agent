@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText } from "lucide-react";
 import { DEFAULT_TEMPLATE_THEME_COLORS, normalizeHexColor } from "../workflow/profiles/profilePayloadUtils";
+import "./profile-list.css";
 
 export default function CvDesignThumbnail({ profile }) {
   const image = useRef(null);
