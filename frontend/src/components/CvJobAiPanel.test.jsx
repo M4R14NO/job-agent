@@ -270,12 +270,46 @@ it("checks only on demand using current CV edits and marks the result outdated a
   expect(onResumeTextChange).not.toHaveBeenCalled();
 });
 
-it("names missing job description and CV without making a request", async () => {
-  await mount({ applicationContext: {}, cvData: {} });
-  expect(host.textContent).toContain("Add job description and CV content before checking requirements.");
-  const button = [...host.querySelectorAll("button")].find((item) => item.textContent === "Check requirements");
-  expect(button.disabled).toBe(true);
+it("focuses one job entry at a time and keeps this CV's application history", async () => {
+  const context = { application_status: "applied", application_date: "2026-01-01" };
+  const onApplicationContextChange = vi.fn();
+  await mount({ applicationContext: context, onApplicationContextChange,
+    profiles: [{ profile_id: "other", company: "Orbit", application_status: "closed" }] });
+  expect(host.querySelector('[aria-label="Job description"]')).toBeNull();
+  expect(host.textContent).not.toContain("Check requirements");
+  await click("Add job description");
+  expect(document.activeElement.getAttribute("aria-label")).toBe("Job description");
+  await click("Close editor");
+  await new Promise(requestAnimationFrame);
+  expect(document.activeElement.textContent).toBe("Add job description");
+  await click("Select a saved job");
+  await click("Back");
+  await new Promise(requestAnimationFrame);
+  expect(document.activeElement.textContent).toBe("Select a saved job");
+  await click("Select a saved job");
+  const select = document.activeElement;
+  expect(select.getAttribute("aria-label")).toBe("Saved job");
+  await act(() => {
+    select.value = "other";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  expect(onApplicationContextChange.mock.calls[0][0](context)).toMatchObject({ ...context, company: "Orbit" });
   expect(api.checkCvRequirements).not.toHaveBeenCalled();
+});
+
+it("keeps captured evidence stale when a description is cleared and restored", async () => {
+  api.checkCvRequirements.mockResolvedValue({ requirements: [{
+    requirement: "Python", status: "supported", job_quote: "Use Python for APIs.",
+    cv_quote: "Built Python APIs.", job_start: 0, job_end: 20, cv_start: 0, cv_end: 18,
+  }] });
+  await mount();
+  await click("Check requirements");
+  await mount({ applicationContext: {} });
+  await mount();
+  expect(host.textContent).toContain("Result out of date");
+  expect(host.textContent).toContain("Supported");
+  expect(api.checkCvRequirements).toHaveBeenCalledTimes(1);
 });
 
 it("shows incomplete results with a potential cause and offers a non-mutating retry", async () => {

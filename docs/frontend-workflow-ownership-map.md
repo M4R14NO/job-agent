@@ -139,8 +139,12 @@ Required invariants:
 - `frontend/src/components/CvJobAiPanel.jsx`
   - Shared Job & AI editor in My CVs, standalone Create and W1 create/branch-review.
     Target-job fields are controlled by the active document's application context;
-    choosing a job saved with another CV copies only its job fields, not its
-    application history or document output language.
+    choosing a saved job copies only its job fields and preserves the current
+    application's history and output language. Closing the focused editor does
+    not save or discard edits; the workspace's existing save policy applies.
+    Without a target, offer only the two job entry paths. With a target, show
+    the summary first; job fit and cover letters require a nonblank description,
+    while tailoring uses the original CV text and configured model.
   - Target job and AI tailoring are separate from the independently collapsible
     original CV text and advanced settings. Native disclosure markers are replaced
     by Lucide icons/chevrons with Chakra buttons and workspace semantic colors.
