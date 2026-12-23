@@ -273,14 +273,14 @@ export function PdfPreviewCard({
         </div>
       </div>}
       <div className="pdf-preview-container">
-        {previewToolbar}
+        {(!pdfUrl || disabled) && previewToolbar?.({})}
         {disabled ? (
           <div className="pdf-preview-placeholder">
             <p className="helper">{disabledReason || "Preview is disabled until CV form data exists."}</p>
           </div>
         ) : pdfUrl ? (
           <PdfPreview key={pdfUrl} url={pdfUrl} zoom={zoom} showZoomControls={!workspaceMode}
-            isUpdating={isGenerating} isStale={previewIsStale} />
+            renderToolbar={previewToolbar} isUpdating={isGenerating} isStale={previewIsStale} />
         ) : (
           <div className="pdf-preview-placeholder">
             {isGenerating

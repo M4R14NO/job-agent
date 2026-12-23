@@ -99,7 +99,7 @@ export default function CvReviewWorkspace({
     <IconButton variant="ghost" aria-label="Fit to width" disabled={!pdfUrl}
       onClick={() => setZoom(100)}><MoveHorizontal size={16} /></IconButton>
   </>;
-  const toolbar = (
+  const toolbar = ({ fullscreenButton } = {}) => (
     <div className="pdf-local-toolbar" role="group" aria-label="PDF preview toolbar">
       <div className="pdf-local-update">
         <Button size="sm" variant="outline" onClick={onUpdatePreview} disabled={isGenerating || !onUpdatePreview} aria-busy={isGenerating}>
@@ -111,11 +111,14 @@ export default function CvReviewWorkspace({
             ? "Preview not rendered yet" : previewIsStale ? "Preview out of date" : "Preview up to date"}
         </span>
       </div>
+      <div className="pdf-local-controls">
       {pdfUrl && <div className="pdf-local-zoom" role="group" aria-label="PDF zoom">{zoomControls}</div>}
       {pdfUrl && <details className="cv-document-menu pdf-local-zoom-menu">
         <summary aria-label="Zoom options">{zoom}%<ChevronDown size={16} /></summary>
         <div className="cv-document-popover">{zoomControls}</div>
       </details>}
+      {fullscreenButton}
+      </div>
       {pdfError && <p className="pdf-local-error" role="alert">{pdfError}</p>}
     </div>
   );
@@ -295,7 +298,7 @@ export default function CvReviewWorkspace({
           onLostPointerCapture={() => { dragRef.current = null; }}
         />
         <div id={`${id}-preview`} className="cv-workspace-preview" aria-label="PDF preview">
-          {typeof preview === "function" ? preview({ toolbar, zoom }) : <>{toolbar}{preview}</>}
+          {typeof preview === "function" ? preview({ toolbar, zoom }) : <>{toolbar()}{preview}</>}
         </div>
       </div>
     </section>

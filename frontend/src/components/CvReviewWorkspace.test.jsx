@@ -348,7 +348,7 @@ describe("shared review workspace", () => {
       pdfUrl: "blob:example",
       pdfError: "PDF rendering failed",
       pendingPreviewSaveCount: 2,
-      preview: ({ toolbar }) => <div>{toolbar}</div>
+      preview: ({ toolbar }) => <div>{toolbar()}</div>
     });
     expect(markup).not.toContain("cv-workspace-preview-bar");
     expect(markup).toContain('aria-label="PDF preview toolbar"');
@@ -364,7 +364,7 @@ describe("shared review workspace", () => {
     const markup = workspace({
       children: <input aria-label="CV input" defaultValue="Alex" />,
       design: <select aria-label="Template"><option>AwesomeCV</option></select>,
-      preview: ({ toolbar }) => <div>{toolbar}</div>
+      preview: ({ toolbar }) => <div>{toolbar()}</div>
     });
     expect(markup).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Content/);
     expect(markup).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>Design/);
