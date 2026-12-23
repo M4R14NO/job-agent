@@ -9,7 +9,7 @@ export function cvSource(value, path = "") {
   return [];
 }
 
-export function cvPassages(data, path = []) {
+export function cvPassages(data, path = [], root = data) {
   if (typeof data === "string") {
     const key = path.at(-1);
     const section = path[0];
@@ -18,13 +18,52 @@ export function cvPassages(data, path = []) {
     if (!editable) return [];
     const sourcePath = path.map((part, index) => typeof part === "number" ? `[${part + 1}]` : `${index ? "." : ""}${part}`).join("");
     const sectionLabel = section.charAt(0).toUpperCase() + section.slice(1);
-    const entry = typeof path[1] === "number" ? ` · Entry ${path[1] + 1}` : "";
-    const bullet = path.includes("bullets") ? ` · Highlight ${path[path.indexOf("bullets") + 1] + 1}` : "";
-    return [{ path, sourcePath, text: data, label: `${sectionLabel}${entry}${bullet}` }];
+    const entry = typeof path[1] === "number" ? ` · ${entryName(root[section][path[1]], path[1])}` : "";
+    const bullet = path.includes("bullets") ? ` · Bullet ${path[path.indexOf("bullets") + 1] + 1}` : "";
+    const skill = path.at(-2) === "items" ? ` · Skill ${key + 1}` : "";
+    return [{ path, sourcePath, text: data, label: `${sectionLabel}${entry}${bullet}${skill}` }];
   }
-  if (Array.isArray(data)) return data.flatMap((item, index) => cvPassages(item, [...path, index]));
-  if (data && typeof data === "object") return Object.entries(data).flatMap(([key, item]) => cvPassages(item, [...path, key]));
+  if (Array.isArray(data)) return data.flatMap((item, index) => cvPassages(item, [...path, index], root));
+  if (data && typeof data === "object") return Object.entries(data).flatMap(([key, item]) => cvPassages(item, [...path, key], root));
   return [];
+}
+
+function entryName(entry, index) {
+  return [entry.organization, entry.title, entry.category, entry.name, entry.period].filter(Boolean).join(" · ")
+    || `Entry ${index + 1}`;
+}
+
+export function cvPlacements(data) {
+  const additions = [];
+  for (const [section, field, kind] of [["experience", "bullets", "bullet"], ["skills", "items", "skill"]]) {
+    if (!Array.isArray(data[section])) continue;
+    data[section].forEach((entry, index) => {
+      if (!Array.isArray(entry?.[field])) return;
+      additions.push({
+        kind, path: [section, index, field], sourcePath: `${section}[${index + 1}].${field}+`,
+        label: `New ${kind} · ${entryName(entry, index)}`, text: "", organization: entry.organization
+      });
+    });
+  }
+  return [...additions, ...cvPassages(data)];
+}
+
+export function invalidSkillText(placement, text) {
+  return placement?.path[0] === "skills" && /[,\r\n]/.test(text);
+}
+
+export function guidedPlacements(data, result, item, experience) {
+  const placements = cvPlacements(data);
+  const bullets = placements.filter((entry) => entry.kind === "bullet");
+  const words = (text) => ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const notes = words(experience);
+  const matches = bullets.filter(({ organization }) => organization && notes.includes(words(organization)));
+  const specific = matches.filter((entry) => !matches.some((other) =>
+    words(other.organization) !== words(entry.organization) && words(other.organization).includes(words(entry.organization))));
+  const suggested = item.cv_quote
+    ? evidencePassage(result, item, placements.filter((entry) => !entry.kind))
+    : matches.length ? (specific.length === 1 ? specific[0] : null) : bullets[0];
+  return { suggested, placements: suggested ? [suggested, ...placements.filter((entry) => entry !== suggested)] : placements };
 }
 
 export function replaceCvPassage(data, path, text) {
