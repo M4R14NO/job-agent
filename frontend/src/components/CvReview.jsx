@@ -885,6 +885,10 @@ export default function CvReview({
   const latestPreviewHashRef = useRef("");
   latestPreviewHashRef.current = buildPreviewHash();
   const mappingCurrent = previewHash === latestPreviewHashRef.current;
+  const syncMappedEdit = (nextFormData) => {
+    // A local patch cannot bring an already outdated mapping up to date.
+    if (mappingCurrent) setPreviewHash(buildPreviewHashFrom(nextFormData));
+  };
 
   const draftProfileId = profileId.trim() || loadedProfileId || canonical?.profile_id || "default";
   const passageEditor = useContext(CvPassageContext);
@@ -1307,7 +1311,7 @@ export default function CvReview({
     const nextCanonicalItems = nextItems.map((item) => mapPreviewItemToCanonical(normalizedSection, item));
     const nextFormData = { ...formData, [canonicalField]: nextCanonicalItems };
     setFormData(nextFormData);
-    if (mappingCurrent) setPreviewHash(buildPreviewHashFrom(nextFormData));
+    syncMappedEdit(nextFormData);
   };
 
   const handlePreviewItemDrop = (sectionKey, targetIndex) => {
@@ -1399,7 +1403,7 @@ export default function CvReview({
     const nextFormData = { ...formData, [canonicalField]: value };
     setFormData(nextFormData);
     if (previewField) {
-      if (mappingCurrent) setPreviewHash(buildPreviewHashFrom(nextFormData));
+      syncMappedEdit(nextFormData);
       setPreviewPayload((prev) => prev ? { ...prev, [previewField]: value || null } : prev);
     }
   };
@@ -1763,7 +1767,7 @@ export default function CvReview({
     if (field !== "summary") return;
     const nextFormData = { ...formData, summary: value };
     setFormData(nextFormData);
-    if (mappingCurrent) setPreviewHash(buildPreviewHashFrom(nextFormData));
+    syncMappedEdit(nextFormData);
   };
 
   const updatePreviewListItem = (section, index, patch) => {
@@ -1790,7 +1794,7 @@ export default function CvReview({
     const nextCanonicalItems = nextItems.map((item) => mapPreviewItemToCanonical(normalizedSection, item));
     const nextFormData = { ...formData, [canonicalField]: nextCanonicalItems };
     setFormData(nextFormData);
-    if (mappingCurrent) setPreviewHash(buildPreviewHashFrom(nextFormData));
+    syncMappedEdit(nextFormData);
   };
 
   const addPreviewListItem = (section, item) => {
@@ -1817,7 +1821,7 @@ export default function CvReview({
     const nextCanonicalItems = nextItems.map((nextItem) => mapPreviewItemToCanonical(normalizedSection, nextItem));
     const nextFormData = { ...formData, [canonicalField]: nextCanonicalItems };
     setFormData(nextFormData);
-    if (mappingCurrent) setPreviewHash(buildPreviewHashFrom(nextFormData));
+    syncMappedEdit(nextFormData);
   };
 
   const removePreviewListItem = (section, index) => {
@@ -1844,7 +1848,7 @@ export default function CvReview({
     const nextCanonicalItems = nextItems.map((nextItem) => mapPreviewItemToCanonical(normalizedSection, nextItem));
     const nextFormData = { ...formData, [canonicalField]: nextCanonicalItems };
     setFormData(nextFormData);
-    if (mappingCurrent) setPreviewHash(buildPreviewHashFrom(nextFormData));
+    syncMappedEdit(nextFormData);
   };
 
   const renderPreviewSection = (key) => {
@@ -2537,7 +2541,7 @@ export default function CvReview({
       }
       cancelScheduledPreview();
       setPreviewPayload(preview);
-      if (mappingCurrent) setPreviewHash(buildPreviewHashFrom(draft));
+      syncMappedEdit(draft);
     };
     const change = (index, patch) => replace(entries.map((entry, i) => i === index ? { ...entry, ...patch } : entry));
     const move = (from, to) => {

@@ -119,7 +119,6 @@ export default function useProfileWorkflowController(options = {}) {
 
   const loadProfileIntoEditor = useCallback(async (profileId) => {
     if (!profileId) return;
-    pdfPreviewRequestVersionRef.current += 1;
     setCvEntryError("");
     setIsLoadingProfile(true);
     try {
@@ -147,7 +146,6 @@ export default function useProfileWorkflowController(options = {}) {
     }
   }, [
     handleStartCvEditor,
-    pdfPreviewRequestVersionRef,
     setApplicationContext,
     setCvEntryError,
     setCvTemplateId,
