@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ChakraProvider } from "@chakra-ui/react";
 import { system } from "../theme";
 import CvProfileList from "./CvProfileList";
+import CvEntry from "./CvEntry";
 
 const render = (props) => renderToStaticMarkup(
   <ChakraProvider value={system}>
@@ -14,6 +15,53 @@ const render = (props) => renderToStaticMarkup(
 );
 
 describe("My CVs document list", () => {
+  it("combines inclusive application filters, resets them and distinguishes missing data from load failures", async () => {
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const profiles = [
+      { profile_id: "one", application_status: "applied", application_date: "2026-12-03" },
+      { profile_id: "two", application_status: "offer", application_date: "2026-12-03" },
+      { profile_id: "three", application_status: "applied", application_date: "2026-12-04" },
+      { profile_id: "four", company: "Example", application_date: "2026-02-30" }
+    ];
+    const show = (cvProfiles, profilesError) => act(async () => root.render(
+      <ChakraProvider value={system}>
+        <CvEntry cvProfiles={cvProfiles} applicationContext={{}} profilesError={profilesError} />
+      </ChakraProvider>
+    ));
+    const button = (name) => [...container.querySelectorAll("button")].find((item) => item.textContent === name);
+    const results = () => container.querySelector('[aria-label="Applications"]');
+    const change = (field, value) => act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value").set.call(field, value);
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    try {
+      await show(profiles);
+      await act(async () => button("Applications").click());
+      expect(results().textContent).toContain("Unknown date");
+      expect(results().textContent).toContain("Unknown status");
+      await change(results().querySelector("select"), "applied");
+      const [from, to] = results().querySelectorAll("input");
+      await change(from, "2026-12-03");
+      await change(to, "2026-12-03");
+      expect(results().querySelectorAll("li")).toHaveLength(1);
+      expect(results().querySelector("li").textContent).toContain("one");
+      await change(from, "2026-12-02");
+      await change(to, "2026-12-02");
+      expect(results().textContent).toContain("No matching applications");
+      await act(async () => results().querySelector("button").click());
+      expect(results().querySelectorAll("li")).toHaveLength(4);
+      await show([]);
+      expect(results().textContent).toContain("No applications yet");
+      await show([], "Offline");
+      expect(results().querySelector('[role="alert"]').textContent).toContain("Offline");
+      expect(results().textContent).not.toContain("No applications yet");
+    } finally {
+      await act(async () => root.unmount());
+      delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    }
+  });
   it("opens related CVs outside results without including them in bulk selection", async () => {
     const base = { profile_id: "base" };
     const copy = { profile_id: "copy", parent_profile_id: "base" };
