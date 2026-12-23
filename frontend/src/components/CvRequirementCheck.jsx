@@ -1,7 +1,8 @@
 import { Button } from "@chakra-ui/react";
 import { CheckCircle2, Circle, CircleDashed, ChevronDown, ListChecks } from "lucide-react";
 import useCvRequirementCheck from "../hooks/useCvRequirementCheck";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { CvPassageStatus } from "./CvPassageContext";
 import CvRequirementGuide from "./CvRequirementGuide";
 
 const CATEGORIES = {
@@ -17,6 +18,7 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
     cvData, jobDescription, model, lmTimeout, onPassageAccept
   });
   const [selection, setSelection] = useState(null);
+  const status = useContext(CvPassageStatus);
   const list = useRef(null);
   const returnTo = useRef(null);
   const targetHeading = useRef(null);
@@ -72,9 +74,11 @@ export default function CvRequirementCheck({ documentId, cvData, jobDescription,
       {selection && <section aria-label="Target passage" className="cv-requirement-target">
         <Button ref={targetHeading} variant="ghost" onClick={back}>Back to Job fit</Button>
         {selectionStale && <p role="alert">Source changed. Return to Job fit and check again before improving this passage.</p>}
-        {edited ? <div ref={(node) => node?.focus()} tabIndex={-1} className="cv-guide-done">
-          <strong>Updated in your draft: {selection.item.requirement}</strong>
-          <p>Save changes and update the PDF preview using the workspace actions.</p>
+        {edited ? <div className="cv-guide-done" role="status">
+          <strong>{stale ? "Previous edit" : "Change confirmed"} · {result.lastEdit.passage.label}</strong>
+          <blockquote>{result.lastEdit.text}</blockquote>
+          {!syncing && status && <p>{status.saveLabel}
+            {status.revision > 0 && ` · Last saved: version ${status.revision}`} · {status.previewLabel}</p>}
           {next && !stale && <Button colorPalette="blue" disabled={busy} onClick={() => open(next)}>Next requirement</Button>}
           <Button variant="outline" disabled={busy || missing.length > 0}
             onClick={() => { setSelection(null); check(); }}>Recheck requirements</Button>

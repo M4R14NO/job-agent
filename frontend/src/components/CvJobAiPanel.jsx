@@ -112,7 +112,7 @@ export default function CvJobAiPanel({
         {described && <CvCoverLetter profileId={profileId} cvData={cvData} job={context} outputLanguage={outputLanguage}
           model={selectedModel} lmTimeout={lmTimeout} />}
       </div>
-      {!onAdapt && <p>{saveState?.hasChanges ? "Save changes before creating a tailored copy." : "The original CV stays unchanged."}</p>}
+      {!onAdapt && <p>{saveState?.hasChanges ? "Save changes before creating a tailored copy." : "Creating a tailored copy leaves this CV unchanged."}</p>}
       {!resumeText.trim() && <p>Add original CV text to tailor this CV.</p>}
       {!described && !selectedModel && <p>AI model unavailable. Check backend configuration.</p>}
       {busy && saveState?.status !== "saving" && <p role="status">Tailoring CV...</p>}

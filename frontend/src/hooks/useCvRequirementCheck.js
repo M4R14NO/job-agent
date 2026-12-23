@@ -76,7 +76,7 @@ export default function useCvRequirementCheck({ cvData, jobDescription = "", mod
     }
     // Only the editor's exact next draft may continue this batch; evidence stays tied to cvText.
     const expected = next && typeof next === "object" ? JSON.stringify([jobDescription, next]) : snapshot;
-    setResult({ ...result, edited: [...result.edited, item], snapshot: expected,
+    setResult({ ...result, edited: [...result.edited, item], lastEdit: { passage, text }, snapshot: expected,
       version: captured.version + Number(expected !== snapshot) });
     return true;
   };
