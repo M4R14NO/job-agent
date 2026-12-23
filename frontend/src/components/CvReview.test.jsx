@@ -50,6 +50,24 @@ it("opens one role by content, keeps edits on switch and returns focus on Done",
   expect(document.activeElement).toBe(button("North"));
 });
 
+it("withdraws the previous PDF input while a new template is being mapped", async () => {
+  const preview = vi.fn();
+  const mapping = vi.spyOn(api, "previewCvMapping").mockResolvedValue({ payload: { summary: "Original" } });
+  const canonical = { data: { summary: "Original" } };
+  const show = (templateId) => act(async () => root.render(<ChakraProvider value={system}>
+    <CvReview workspaceMode templateId={templateId} canonical={canonical}
+      onPreviewPayloadChange={preview} />
+  </ChakraProvider>));
+  await show("awesomecv");
+  expect(preview.mock.lastCall[0].summary).toBe("Original");
+  let finish;
+  mapping.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+  await show("hipstercv");
+  expect(preview).toHaveBeenLastCalledWith(null);
+  await act(async () => finish({ payload: { main_section_order: ["summary"] } }));
+  expect(preview.mock.lastCall[0].main_section_order).toEqual(["summary"]);
+});
+
 it("keeps mapped suggestions with duplicate roles through moves, removal and adding", async () => {
   const experience = ["North", "South"].map((organization) => ({
     title: "Lead", organization, period: "", location: "", details: ["Built tools"]

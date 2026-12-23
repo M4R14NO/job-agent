@@ -283,7 +283,9 @@ export function PdfPreviewCard({
             renderToolbar={previewToolbar} isUpdating={isGenerating} isStale={previewIsStale} />
         ) : (
           <div className="pdf-preview-placeholder">
-            {isGenerating
+            {workspaceMode && !onUpdate && !isGenerating
+              ? <p className="helper">Preparing CV for preview...</p>
+              : isGenerating
               ? <p className="helper">Rendering PDF preview…</p>
               : <p className="helper">Click "Update preview" to render the current CV as PDF.</p>
             }

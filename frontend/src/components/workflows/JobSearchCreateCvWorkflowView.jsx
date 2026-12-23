@@ -58,7 +58,6 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
     buildCompanySuffixProfileId,
     pdfPreviewUrl,
     isPdfGenerating,
-    isPdfDownloading,
     resolveTemplateThemeColor,
     handleThemeColorChange,
     handleShowProfileImageChange,
@@ -216,7 +215,6 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                           onNew={handleChooseCreateJobCv}
                           pdfUrl={pdfPreviewUrl}
                           isGenerating={isPdfGenerating}
-                          isDownloading={isPdfDownloading}
                           onUpdatePreview={handleUpdatePdfPreview}
                           onDownload={handleDownloadPdf}
                           pendingPreviewSaveCount={pendingPreviewSaveCount}
@@ -270,7 +268,6 @@ export default function JobSearchCreateCvWorkflowView({ viewModel }) {
                               previewIsStale={previewIsStale}
                               pdfUrl={pdfPreviewUrl}
                               isGenerating={isPdfGenerating}
-                              isDownloading={isPdfDownloading}
                               onUpdate={handleUpdatePdfPreview}
                               onDownload={handleDownloadPdf}
                               unsyncedSaveCount={pendingPreviewSaveCount}

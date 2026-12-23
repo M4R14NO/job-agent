@@ -166,7 +166,6 @@ export default function useCvDialogsController(options = {}) {
     setNewProfileId,
     setApplicationContext,
     setLoadedProfileSnapshot,
-    setAutosaveSnapshotFromPayloadRef,
     setPendingPreviewSaveCount,
     contextFromProfile,
     contextSnapshotFromProfile,
@@ -248,7 +247,6 @@ export default function useCvDialogsController(options = {}) {
       setNewProfileId(saved.profile_id);
       setApplicationContext(contextFromProfile(saved));
       setLoadedProfileSnapshot(contextSnapshotFromProfile(saved));
-      setAutosaveSnapshotFromPayloadRef.current?.(payload);
       setPendingPreviewSaveCount(0);
       handleNewbieDraftReadyRef.current?.({
         canonical: saved,
@@ -275,7 +273,6 @@ export default function useCvDialogsController(options = {}) {
     pendingNewbieDraft,
     sanitizeProfileId,
     setApplicationContext,
-    setAutosaveSnapshotFromPayloadRef,
     setLoadedProfileSnapshot,
     setNewProfileId,
     setPendingPreviewSaveCount,

@@ -5,7 +5,6 @@ import {
   getCvProfile,
   loginWithPassword,
   logoutSession,
-  renderCvFromTemplate,
   uploadCvProfileImage
 } from "./api/llm";
 import useCvProfilesController from "./hooks/useCvProfilesController";
@@ -99,10 +98,6 @@ export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [cvPreviewPayload, setCvPreviewPayload] = useState(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState(null);
-  const [renderedPdfFingerprint, setRenderedPdfFingerprint] = useState("");
-  const [isPdfGenerating, setIsPdfGenerating] = useState(false);
-  const [isPdfDownloading, setIsPdfDownloading] = useState(false);
-  const [pdfError, setPdfError] = useState(null);
   const [pendingPreviewSaveCount, setPendingPreviewSaveCount] = useState(0);
   const [cvThemeColors, setCvThemeColors] = useState(DEFAULT_TEMPLATE_THEME_COLORS);
   const [authEnabled, setAuthEnabled] = useState(false);
@@ -120,7 +115,6 @@ export default function App() {
   const cvDraftHashRef = useRef("");
   const handleNewbieDraftReadyRef = useRef(null);
   const loadProfileIntoEditorRef = useRef(async () => {});
-  const setAutosaveSnapshotFromPayloadRef = useRef(() => {});
 
   const {
     activeJobAction,
@@ -270,8 +264,6 @@ export default function App() {
     template_id: cvReview.templateId || "awesomecv",
     doc_type: cvReview.docType || "resume"
   } : null;
-  const pdfFingerprint = pdfRenderRequest ? JSON.stringify(pdfRenderRequest) : "";
-  const previewIsStale = Boolean(pdfPreviewUrl) && pdfFingerprint !== renderedPdfFingerprint;
 
   const defaultRerankTopN = (() => {
     const total = response?.jobs?.length ?? resultsWanted;
@@ -346,7 +338,6 @@ export default function App() {
     setCvReview((prev) => (prev ? { ...prev, canonical: savedProfile, templateId: savedProfile.template_id || prev.templateId } : prev));
     setLoadedProfileSnapshot(contextSnapshotFromProfile(savedProfile));
     upsertCvProfileInList(savedProfile);
-    syncAutosaveSnapshotFromCurrentPayload();
     await loadProfiles(savedProfileId);
   };
 
@@ -480,46 +471,17 @@ export default function App() {
     return () => URL.revokeObjectURL(pdfPreviewUrl);
   }, [pdfPreviewUrl]);
 
-  const handleUpdatePdfPreview = usePdfPreviewRender({
-    pdfRenderRequest, cvReview, previewSourceId, pdfFingerprint,
+  const {
+    handleUpdatePdfPreview, handleDownloadPdf, previewIsStale, isPdfGenerating, pdfError
+  } = usePdfPreviewRender({
+    pdfRenderRequest, cvReview, previewSourceId, pdfPreviewUrl,
     pendingPreviewSaveCount, requestVersionRef: pdfPreviewRequestVersionRef,
-    setPdfPreviewUrl, setIsPdfGenerating, setPdfError,
-    setRenderedPdfFingerprint, setPendingPreviewSaveCount
+    setPdfPreviewUrl, setPendingPreviewSaveCount
   });
-
-  const handleDownloadPdf = async () => {
-    if (!pdfRenderRequest || !cvReview) return;
-    const activeProfileId = cvReview?.canonical?.profile_id || cvReview?.initialProfileId || "default";
-    if (previewSourceId && previewSourceId !== activeProfileId) {
-      return;
-    }
-    setIsPdfDownloading(true);
-    setPdfError(null);
-    try {
-      const { blob, filename } = await renderCvFromTemplate(pdfRenderRequest);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setPdfError({
-        profileId: activeProfileId,
-        message: err instanceof Error ? err.message : "Could not download the PDF. Please retry."
-      });
-    } finally {
-      setIsPdfDownloading(false);
-    }
-  };
 
   const handleStartCvEditor = ({ canonical, templateId, initialProfileId }) => {
     pdfPreviewRequestVersionRef.current += 1;
     setPendingPreviewSaveCount(0);
-    setIsPdfGenerating(false);
-    setPdfError(null);
     requestOneTimeCreatePreviewRender();
     setCvReview({
       canonical,
@@ -641,7 +603,6 @@ export default function App() {
     setNewProfileId,
     setApplicationContext,
     setLoadedProfileSnapshot,
-    setAutosaveSnapshotFromPayloadRef,
     setPendingPreviewSaveCount,
     contextFromProfile,
     contextSnapshotFromProfile,
@@ -665,8 +626,6 @@ export default function App() {
     handleCreateStepLeave,
     preparePreviewForReview,
     requestOneTimeCreatePreviewRender,
-    setAutosaveSnapshotFromPayload,
-    syncAutosaveSnapshotFromCurrentPayload,
     resetCvDraftState
   } = useCreateCvWorkflowController({
     isCreateWorkflowMode,
@@ -693,7 +652,6 @@ export default function App() {
     setCvDraftState
   });
   clearPreviewTrackingRef.current = clearPreviewTracking;
-  setAutosaveSnapshotFromPayloadRef.current = setAutosaveSnapshotFromPayload;
 
   const {
     isLoadingProfile,
@@ -975,20 +933,19 @@ export default function App() {
     reviewSectionRef,
     pdfPreviewUrl,
     isPdfGenerating,
-    isPdfDownloading,
     resolveTemplateThemeColor,
     handleThemeColorChange,
     handleShowProfileImageChange,
     handleHipsterHeaderAlignChange,
     handleHipsterHeaderTitleSizeChange,
     handleHipsterHeaderSubtitleSizeChange,
-    handleUpdatePdfPreview,
+    handleUpdatePdfPreview: pdfRenderRequest ? handleUpdatePdfPreview : undefined,
     handleDownloadPdf,
     pendingPreviewSaveCount,
     previewIsStale,
     saveState,
     onSave: autosaveProfile,
-    pdfError: pdfError && pdfError.profileId === cvReview?.canonical?.profile_id ? pdfError.message : "",
+    pdfError,
     handleReviewResizeStart,
     selectedModel,
     modelError,
@@ -1035,20 +992,19 @@ export default function App() {
     createReviewSectionRef,
     pdfPreviewUrl,
     isPdfGenerating,
-    isPdfDownloading,
     resolveTemplateThemeColor,
     onThemeColorChange: handleThemeColorChange,
     onShowProfileImageChange: handleShowProfileImageChange,
     onHipsterHeaderAlignChange: handleHipsterHeaderAlignChange,
     onHipsterHeaderTitleSizeChange: handleHipsterHeaderTitleSizeChange,
     onHipsterHeaderSubtitleSizeChange: handleHipsterHeaderSubtitleSizeChange,
-    onUpdatePdfPreview: handleUpdatePdfPreview,
+    onUpdatePdfPreview: pdfRenderRequest ? handleUpdatePdfPreview : undefined,
     onDownloadPdf: handleDownloadPdf,
     unsyncedSaveCount: pendingPreviewSaveCount,
     previewIsStale,
     saveState,
     onSave: autosaveProfile,
-    pdfError: pdfError && pdfError.profileId === cvReview?.canonical?.profile_id ? pdfError.message : "",
+    pdfError,
     onCreateReviewResizeStart: handleCreateReviewResizeStart,
     selectedModel,
     modelError,

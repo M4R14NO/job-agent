@@ -83,7 +83,7 @@ Required invariants:
 - `frontend/src/components/CvReviewWorkspace.jsx`
   - Shared review shell for standalone Create CV, W1 create/branch-review and Manage profiles.
   - Owns the 56 px document header, CV switch and action menus, output language, save status, download actions, and narrow-screen Edit/PDF view switch.
-  - Supplies a single local PDF toolbar through the preview render boundary: update/retry, successful-save count, freshness, zoom and fullscreen. `PdfPreviewCard` passes the toolbar renderer to `PdfPreview`, which supplies its fullscreen action beside the existing zoom controls, without an extra row.
+  - Supplies a single local PDF toolbar through the preview render boundary: update/retry, freshness, zoom and fullscreen. The shared status row keeps edit state, last saved version, successful saves since a stale preview and download guidance visible in both mobile panes.
   - Receives available navigation callbacks from the flow owners; it does not implement profile loading or W1 transitions. The full document name stays available in both menus while the header truncates it.
   - Desktop exposes Save changes and the primary Download PDF directly; mobile exposes them and output language through the touch-accessible action menu.
   - The action menu opens the existing CV copies & advanced settings editor through controlled state, without duplicating its save/copy operations.
@@ -261,8 +261,13 @@ Required invariants:
 Save status and PDF freshness are separate: an unsaved edit can already be visible in a
 manually refreshed preview, and a saved CV can still have an outdated PDF. Preview
 freshness compares the current render request with the successfully rendered request.
-The numeric preview badge counts successful saves only. Rendering or download errors
-appear in the shared workspace; AI generation/adaptation remains an explicit action.
+Both editor download actions use the exact rendered blob and filename, never a new
+render. Missing, stale, updating or failed previews block download. Pending mappings
+withdraw the old render input until the current mapping is ready. Saving a matching
+preview does not show a warning. The count is shown as text only for stale previews
+and advances on successful saves, not edits or failures. Both guided and managed
+editors compare against the normalized saved CV so opening it is not an edit.
+AI generation/adaptation remains an explicit action.
 
 The **My CVs** rail entry opens the library. `CvProfileList.jsx` owns responsive browsing, search,
 status filtering, sorting and ID-bound row actions for management, and selection

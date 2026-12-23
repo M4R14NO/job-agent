@@ -884,6 +884,11 @@ export default function CvReview({
   const buildPreviewHash = () => buildPreviewHashFrom(formData, currentSectionOrder, hipsterSectionOrders);
   const latestPreviewHashRef = useRef("");
   latestPreviewHashRef.current = buildPreviewHash();
+  const mappingCurrent = previewHash === latestPreviewHashRef.current;
+  const syncMappedEdit = (nextFormData) => {
+    // A local patch cannot bring an already outdated mapping up to date.
+    if (mappingCurrent) setPreviewHash(buildPreviewHashFrom(nextFormData));
+  };
 
   const draftProfileId = profileId.trim() || loadedProfileId || canonical?.profile_id || "default";
   const passageEditor = useContext(CvPassageContext);
@@ -1042,7 +1047,7 @@ export default function CvReview({
 
   useEffect(() => {
     const sourceProfileId = canonical?.profile_id || initialProfileId || "default";
-    if (!previewPayload) {
+    if (!previewPayload || !mappingCurrent) {
       onPreviewPayloadChange?.(null);
       return;
     }
@@ -1050,7 +1055,7 @@ export default function CvReview({
       ...previewPayload,
       __source_profile_id: sourceProfileId
     });
-  }, [previewPayload, canonical?.profile_id, initialProfileId, onPreviewPayloadChange]);
+  }, [previewPayload, mappingCurrent, canonical?.profile_id, initialProfileId, onPreviewPayloadChange]);
 
   useEffect(() => {
     onDraftStateChange?.({
@@ -1306,7 +1311,7 @@ export default function CvReview({
     const nextCanonicalItems = nextItems.map((item) => mapPreviewItemToCanonical(normalizedSection, item));
     const nextFormData = { ...formData, [canonicalField]: nextCanonicalItems };
     setFormData(nextFormData);
-    setPreviewHash(buildPreviewHashFrom(nextFormData));
+    syncMappedEdit(nextFormData);
   };
 
   const handlePreviewItemDrop = (sectionKey, targetIndex) => {
@@ -1395,8 +1400,10 @@ export default function CvReview({
   // Updates a canonical formData field AND the corresponding preview payload field simultaneously.
   // Does not clear the preview so changes are instantly reflected without re-generating the mapping.
   const updateBaseField = (canonicalField, previewField, value) => {
-    setFormData((prev) => ({ ...prev, [canonicalField]: value }));
+    const nextFormData = { ...formData, [canonicalField]: value };
+    setFormData(nextFormData);
     if (previewField) {
+      syncMappedEdit(nextFormData);
       setPreviewPayload((prev) => prev ? { ...prev, [previewField]: value || null } : prev);
     }
   };
@@ -1760,7 +1767,7 @@ export default function CvReview({
     if (field !== "summary") return;
     const nextFormData = { ...formData, summary: value };
     setFormData(nextFormData);
-    setPreviewHash(buildPreviewHashFrom(nextFormData));
+    syncMappedEdit(nextFormData);
   };
 
   const updatePreviewListItem = (section, index, patch) => {
@@ -1787,7 +1794,7 @@ export default function CvReview({
     const nextCanonicalItems = nextItems.map((item) => mapPreviewItemToCanonical(normalizedSection, item));
     const nextFormData = { ...formData, [canonicalField]: nextCanonicalItems };
     setFormData(nextFormData);
-    setPreviewHash(buildPreviewHashFrom(nextFormData));
+    syncMappedEdit(nextFormData);
   };
 
   const addPreviewListItem = (section, item) => {
@@ -1814,7 +1821,7 @@ export default function CvReview({
     const nextCanonicalItems = nextItems.map((nextItem) => mapPreviewItemToCanonical(normalizedSection, nextItem));
     const nextFormData = { ...formData, [canonicalField]: nextCanonicalItems };
     setFormData(nextFormData);
-    setPreviewHash(buildPreviewHashFrom(nextFormData));
+    syncMappedEdit(nextFormData);
   };
 
   const removePreviewListItem = (section, index) => {
@@ -1841,7 +1848,7 @@ export default function CvReview({
     const nextCanonicalItems = nextItems.map((nextItem) => mapPreviewItemToCanonical(normalizedSection, nextItem));
     const nextFormData = { ...formData, [canonicalField]: nextCanonicalItems };
     setFormData(nextFormData);
-    setPreviewHash(buildPreviewHashFrom(nextFormData));
+    syncMappedEdit(nextFormData);
   };
 
   const renderPreviewSection = (key) => {
@@ -2534,7 +2541,7 @@ export default function CvReview({
       }
       cancelScheduledPreview();
       setPreviewPayload(preview);
-      setPreviewHash(buildPreviewHashFrom(draft));
+      syncMappedEdit(draft);
     };
     const change = (index, patch) => replace(entries.map((entry, i) => i === index ? { ...entry, ...patch } : entry));
     const move = (from, to) => {

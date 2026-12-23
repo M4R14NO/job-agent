@@ -336,15 +336,31 @@ describe("shared review workspace", () => {
     expect(markup).not.toContain("All changes saved");
   });
 
+  it("blocks both downloads until a stale preview is updated and explains successful saves", () => {
+    const markup = workspace({
+      pdfUrl: "blob:older", previewIsStale: true, pendingPreviewSaveCount: 2,
+      onDownload: () => {}, onUpdatePreview: () => {}, saveState: { status: "saved", savedRevision: 4 }
+    });
+    const downloads = markup.match(/<button\b[^>]*>(?:(?!<\/button>).)*Download PDF<\/button>/g);
+    expect(downloads).toHaveLength(2);
+    downloads.forEach((button) => expect(button).toContain('disabled=""'));
+    expect(markup).toContain("Update preview before downloading");
+    expect(markup).toContain("2 saves since preview");
+    expect(markup).toContain("Last saved: version 4");
+  });
+
   it("can show an up-to-date preview while content still needs saving", () => {
     const markup = workspace({
       pdfUrl: "blob:example",
       previewIsStale: false,
+      pendingPreviewSaveCount: 1,
       saveState: { status: "pending", canSave: true, hasChanges: true }
     });
     expect(markup).toContain("Unsaved changes");
     expect(markup).toContain("Preview up to date");
     expect(markup).not.toContain("Preview out of date");
+    expect(markup).not.toContain("save since preview");
+    expect(markup).toContain("Download PDF uses the current preview");
   });
 
   it("requires a preview before download and exposes PDF errors", () => {
@@ -353,7 +369,8 @@ describe("shared review workspace", () => {
       pdfError: "PDF rendering failed"
     });
     expect(markup).toContain("Retry preview");
-    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*title="Update the preview to enable PDF download"/);
+    expect(markup).toContain("Retry preview before downloading");
+    expect(markup).toMatch(/<button[^>]*disabled=""[^>]*>Download PDF<\/button>/);
     expect(markup).toContain("PDF rendering failed");
     expect(markup).toContain('aria-label="Workspace view"');
   });
@@ -368,7 +385,6 @@ describe("shared review workspace", () => {
     expect(markup).not.toContain("cv-workspace-preview-bar");
     expect(markup).toContain('aria-label="PDF preview toolbar"');
     expect(markup).toContain("Retry preview");
-    expect(markup).toContain("2");
     expect(markup).toContain('aria-label="Zoom options"');
     expect(markup).toContain('aria-label="Zoom in"');
     expect(markup.indexOf('aria-label="PDF preview"'))

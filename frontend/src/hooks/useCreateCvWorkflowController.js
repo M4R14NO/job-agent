@@ -47,16 +47,14 @@ export default function useCreateCvWorkflowController({
   const autosaveTimerRef = useRef(null);
   const autosaveCallbackRef = useRef(null);
   const autosaveInFlightRef = useRef(false);
-  const lastAutosaveSnapshotRef = useRef("");
-  const [managedBaseline, setManagedBaseline] = useState(null);
+  const [baseline, setBaseline] = useState(null);
   const latestAutosavePayloadRef = useRef(null);
   const [saveAttempt, setSaveAttempt] = useState({ profileId: "", status: "", error: "" });
 
   const shouldAutoRenderPdfPreview = !isCreateWorkflowMode && !isManagingProfiles;
 
   const resetCvDraftState = useCallback(() => {
-    lastAutosaveSnapshotRef.current = "";
-    setManagedBaseline(null);
+    setBaseline(null);
     setSaveAttempt({ profileId: "", status: "", error: "" });
     setCvDraftState(createEmptyCvDraftState());
   }, [setCvDraftState]);
@@ -84,11 +82,6 @@ export default function useCreateCvWorkflowController({
 
   const requestOneTimeCreatePreviewRender = useCallback(() => {
     shouldAutoRenderCreatePreviewRef.current = true;
-  }, []);
-
-  const setAutosaveSnapshotFromPayload = useCallback((payload) => {
-    if (!payload) return;
-    lastAutosaveSnapshotRef.current = JSON.stringify(payload);
   }, []);
 
   const buildAutosavePayload = useCallback(() => {
@@ -154,36 +147,42 @@ export default function useCreateCvWorkflowController({
     resumeText
   ]);
 
-  const syncAutosaveSnapshotFromCurrentPayload = useCallback(() => {
-    const payload = buildAutosavePayload();
-    if (!payload) return;
-    setAutosaveSnapshotFromPayload(payload);
-  }, [buildAutosavePayload, setAutosaveSnapshotFromPayload]);
+  const currentPayload = buildAutosavePayload();
+  latestAutosavePayloadRef.current = currentPayload;
+  const currentProfileId = cvReview?.canonical?.profile_id || "";
+  const currentSnapshot = currentPayload && JSON.stringify(currentPayload);
+  const sourceRevision = cvReview?.canonical?.revision || 0;
+  const source = isManagingProfiles ? cvReview?.canonical : JSON.stringify([currentProfileId, sourceRevision]);
+  const hasBaseline = baseline?.source === source;
+  const newDraftChanged = !isManagingProfiles && !sourceRevision && Boolean(currentPayload)
+    && (cvDraftState.isDirty || buildApplicationContextDiff().hasChanges);
+  const hasChanges = Boolean(currentPayload) && (hasBaseline
+    ? currentSnapshot !== baseline.snapshot : newDraftChanged);
 
-  latestAutosavePayloadRef.current = buildAutosavePayload();
+  useEffect(() => {
+    // Compare against the editor's normalized form, never the raw create request.
+    if (!currentSnapshot || hasBaseline || newDraftChanged) return;
+    if (cvDraftState.sourceProfileId !== currentProfileId || cvDraftState.revision !== sourceRevision) return;
+    setBaseline({ source, snapshot: currentSnapshot });
+  }, [currentSnapshot, hasBaseline, newDraftChanged, cvDraftState, currentProfileId, sourceRevision, source]);
 
   const autosaveProfile = useCallback(async () => {
     if ((!isCreateWorkflowMode && !isManagingProfiles) || isCvIdModalOpen || isSavingCvId) return false;
-    if (!isManagingProfiles && !lastAutosaveSnapshotRef.current
-      && !cvDraftState?.isDirty && !buildApplicationContextDiff().hasChanges) return false;
+    if (!hasChanges) return false;
 
     const payload = buildAutosavePayload();
     if (!payload || !payload.profile_id) return false;
 
     const snapshot = JSON.stringify(payload);
-    if (snapshot === (isManagingProfiles ? managedBaseline?.snapshot : lastAutosaveSnapshotRef.current)) return false;
     if (autosaveInFlightRef.current) return false;
 
     autosaveInFlightRef.current = true;
-    setSaveAttempt({ profileId: payload.profile_id, status: "saving", error: "" });
+    setSaveAttempt({ profileId: payload.profile_id, status: "saving", snapshot, error: "" });
     try {
       const saved = await saveCvProfile(payload.profile_id, payload);
-      lastAutosaveSnapshotRef.current = JSON.stringify({ ...payload, revision: saved.revision });
-      if (isManagingProfiles) {
-        setManagedBaseline({ canonical: cvReview.canonical, snapshot: lastAutosaveSnapshotRef.current });
-      }
       upsertCvProfileInList(saved);
       if (latestAutosavePayloadRef.current?.profile_id !== payload.profile_id) return true;
+      setBaseline({ source, snapshot: JSON.stringify({ ...payload, revision: saved.revision }) });
 
       const changedDuringSave = JSON.stringify(latestAutosavePayloadRef.current) !== snapshot;
       setPendingPreviewSaveCount((prev) => prev + 1);
@@ -207,16 +206,14 @@ export default function useCreateCvWorkflowController({
       autosaveInFlightRef.current = false;
     }
   }, [
-    buildApplicationContextDiff,
     buildAutosavePayload,
     contextSnapshotFromProfile,
-    cvDraftState?.isDirty,
-    cvReview,
+    hasChanges,
     isCreateWorkflowMode,
     isManagingProfiles,
     isCvIdModalOpen,
     isSavingCvId,
-    managedBaseline,
+    source,
     setCvDraftState,
     setLoadedProfileSnapshot,
     setPendingPreviewSaveCount,
@@ -309,21 +306,6 @@ export default function useCreateCvWorkflowController({
     handleUpdatePdfPreview();
   }, [cvPreviewPayload, cvReview, handleUpdatePdfPreview, shouldAutoRenderPdfPreview]);
 
-  useEffect(() => {
-    if (!cvDraftState?.payload) return;
-    if (isManagingProfiles) return;
-    if (lastAutosaveSnapshotRef.current) return;
-    if (cvDraftState.isDirty || buildApplicationContextDiff().hasChanges) return;
-
-    const snapshotPayload = buildAutosavePayload();
-    if (!snapshotPayload) return;
-
-    const snapshot = JSON.stringify(snapshotPayload);
-    if (snapshot && snapshot !== lastAutosaveSnapshotRef.current) {
-      lastAutosaveSnapshotRef.current = snapshot;
-    }
-  }, [applicationContext, buildApplicationContextDiff, buildAutosavePayload, cvDraftState, isManagingProfiles, resumeText]);
-
   autosaveCallbackRef.current = autosaveProfile;
 
   useEffect(() => {
@@ -362,29 +344,20 @@ export default function useCreateCvWorkflowController({
     }
   }, []);
 
-  const currentPayload = latestAutosavePayloadRef.current;
-  const currentProfileId = cvReview?.canonical?.profile_id || "";
-  const currentSnapshot = currentPayload && JSON.stringify(currentPayload);
-  const hasBaseline = managedBaseline?.canonical === cvReview?.canonical;
-  useEffect(() => {
-    // The editor normalizes older CVs. Compare edits to that first normalized version.
-    if (isManagingProfiles && currentSnapshot && !hasBaseline) {
-      setManagedBaseline({ canonical: cvReview.canonical, snapshot: currentSnapshot });
-    }
-  }, [isManagingProfiles, currentSnapshot, hasBaseline, cvReview]);
-  const hasChanges = Boolean(currentPayload) && (isManagingProfiles
-    ? hasBaseline && currentSnapshot !== managedBaseline.snapshot
-    : currentSnapshot !== lastAutosaveSnapshotRef.current
-      && (Boolean(lastAutosaveSnapshotRef.current) || Boolean(cvDraftState?.isDirty) || buildApplicationContextDiff().hasChanges));
   const activeAttempt = saveAttempt.profileId === currentProfileId ? saveAttempt : null;
+  const savedRevision = (!loadedProfileSnapshot.profile_id || loadedProfileSnapshot.profile_id === currentProfileId)
+    && loadedProfileSnapshot.revision || cvReview?.canonical?.revision || 0;
+  const saveFailed = hasChanges && activeAttempt?.status === "error";
   const saveState = {
+    savedRevision,
+    editedWhileSaving: activeAttempt?.status === "saving" && activeAttempt.snapshot !== currentSnapshot,
     status: activeAttempt?.status === "saving" ? "saving"
-      : activeAttempt?.status === "error" ? "error"
+      : saveFailed ? "error"
         : hasChanges ? "pending"
-          : loadedProfileSnapshot.revision > 0 || cvReview?.canonical?.revision > 0 ? "saved" : "unsaved",
+          : savedRevision > 0 ? "saved" : "unsaved",
     hasChanges,
-    canSave: Boolean(currentPayload?.profile_id) && (hasChanges || activeAttempt?.status === "error"),
-    error: activeAttempt?.error || ""
+    canSave: Boolean(currentPayload?.profile_id) && hasChanges,
+    error: saveFailed ? activeAttempt.error : ""
   };
 
   return {
@@ -394,8 +367,6 @@ export default function useCreateCvWorkflowController({
     handleCreateStepLeave,
     preparePreviewForReview,
     requestOneTimeCreatePreviewRender,
-    setAutosaveSnapshotFromPayload,
-    syncAutosaveSnapshotFromCurrentPayload,
     resetCvDraftState
   };
 }
