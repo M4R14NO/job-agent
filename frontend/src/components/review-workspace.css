@@ -438,6 +438,12 @@
   padding: 8px;
 }
 
+.cv-requirement-sources pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+
 .cv-workspace-job-ai summary {
   cursor: pointer;
   display: flex;
