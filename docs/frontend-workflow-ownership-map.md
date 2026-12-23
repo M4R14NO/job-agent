@@ -213,11 +213,11 @@ Required invariants:
 - `frontend/src/hooks/usePdfPreviewRender.js`
   - Owns preview request exclusion and successful-render acknowledgement. Keeps the previous PDF while updating or on failure, ignores superseded responses, and subtracts only the successful saves captured when the render started.
 - `frontend/src/components/CvReview.jsx`
-- [CvEntryList](../frontend/src/components/CvEntryList.jsx) shows one expanded entry per section for experience, education, volunteering, awards, certificates and publications. Edits update the canonical draft immediately; Done collapses the entry without saving or discarding it. Reordering uses the arrow buttons or desktop drag handles. Keep entry identity and full text in the draft, not the length-limited template mapping.
+  - [CvEntryList](../frontend/src/components/CvEntryList.jsx) shows one expanded entry per section for experience, education, volunteering, awards, certificates and publications. Edits update the canonical draft immediately; Done collapses the entry without saving or discarding it. Reordering uses the arrow buttons or desktop drag handles. [cvEntrySections](../frontend/src/workflow/cvEntrySections.js) keeps entry identity and full text in the draft, not the length-limited template mapping.
   - Workspace Content uses one compact accordion across My CVs, standalone Create
     and W1 create/branch-review. A sticky toolbar combines Jump to section,
     Add section, Organize sections and Collapse all. Jump opens the selected
-    section and focuses its first editable field (or heading). Collapse all and section
+    section and focuses its first field, entry toggle, Add button or heading. Collapse all and section
     headings use native keyboard-operable buttons.
   - Closed headings show a content summary or entry count and indicate invalid
     fields. Section bodies stay mounted; collapsing does not change content,

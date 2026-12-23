@@ -29,15 +29,7 @@ import CvSectionSuggestion from "./CvSectionSuggestion";
 import CvEntryList from "./CvEntryList";
 import CvPassageContext from "./CvPassageContext";
 import { cvPassages, replaceCvPassage } from "../workflow/cvPassages";
-
-const ENTRY_SECTIONS = {
-  experience: { noun: "experience", fields: ["title", "organization", "period", "location"], bullets: "exp_bullet" },
-  volunteer: { noun: "volunteer role", fields: ["role", "organization", "period", "location"], bullets: "vol_bullet" },
-  education: { noun: "education", fields: ["degree", "institution", "period", "location"], bullets: "edu_bullet" },
-  honors: { noun: "award", fields: ["title", "issuer", "year", "location"], mapped: ["award", "event", "date", "location"] },
-  certificates: { noun: "certificate", fields: ["title", "issuer", "year", "location"], mapped: ["title", "organization", "date", "location"] },
-  writing: { noun: "publication", fields: ["title", "venue", "year", "role"], mapped: ["title", "location", "period", "role"] }
-};
+import { ENTRY_SECTIONS, emptyEntry, replaceCvEntries, restorePreviewEntries } from "../workflow/cvEntrySections";
 
 const DEFAULT_SECTION_ORDER = [
   "summary",
@@ -264,17 +256,6 @@ const normalizeHipsterSectionOrders = ({
 
 const bulletsToText = (bullets) => bullets.map((bullet) => bullet.text).join("\n");
 
-const mapEntryToPreview = (key, entry) => {
-  const { fields, mapped = fields, bullets } = ENTRY_SECTIONS[key];
-  const item = Object.fromEntries(fields.map((field, index) => [mapped[index], entry[field]]));
-  if (bullets) item.details = entry.bullets.map((bullet) => bullet.text);
-  if (key === "writing") {
-    item.role ||= "Publication";
-    item.details = entry.notes.split("\n");
-  }
-  return item;
-};
-
 const splitCommaList = (value) =>
   String(value || "")
     .split(",")
@@ -314,43 +295,6 @@ const hasPreviewSectionContent = (section, items = []) => {
       return items.some((item) => hasText(item.name) || hasText(item.level));
     case "interests":
       return items.some((item) => hasText(item.name));
-    case "experience":
-      return items.some((item) =>
-        hasText(item.title) ||
-        hasText(item.organization) ||
-        hasText(item.location) ||
-        hasText(item.period) ||
-        (item.details || []).some((detail) => hasText(detail))
-      );
-    case "volunteer":
-      return items.some((item) =>
-        hasText(item.role) ||
-        hasText(item.organization) ||
-        hasText(item.location) ||
-        hasText(item.period) ||
-        (item.details || []).some((detail) => hasText(detail))
-      );
-    case "honors":
-      return items.some((item) => hasText(item.award) || hasText(item.event) || hasText(item.location) || hasText(item.date));
-    case "certificates":
-      return items.some((item) => hasText(item.title) || hasText(item.organization) || hasText(item.location) || hasText(item.date));
-    case "writing":
-    case "writings":
-      return items.some((item) =>
-        hasText(item.role) ||
-        hasText(item.title) ||
-        hasText(item.location) ||
-        hasText(item.period) ||
-        (item.details || []).some((detail) => hasText(detail))
-      );
-    case "education":
-      return items.some((item) =>
-        hasText(item.degree) ||
-        hasText(item.institution) ||
-        hasText(item.location) ||
-        hasText(item.period) ||
-        (item.details || []).some((detail) => hasText(detail))
-      );
     default:
       return items.length > 0;
   }
@@ -1752,7 +1696,10 @@ export default function CvReview({
         ? { ...SECTION_LABELS, ...result.payload.section_labels }
         : { ...SECTION_LABELS, ...sectionLabelOverridesRef.current };
       setSectionLabels(nextSectionLabels);
-      setPreviewPayload(result.payload ? { ...result.payload, section_labels: nextSectionLabels } : null);
+      setPreviewPayload(result.payload ? {
+        ...restorePreviewEntries(result.payload, formData, PREVIEW_SECTION_TO_CANONICAL),
+        section_labels: nextSectionLabels
+      } : null);
       setPreviewHash(nextHash);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Preview failed");
@@ -2575,24 +2522,18 @@ export default function CvReview({
   };
 
   const renderEntries = (key) => {
-    const { noun, fields, bullets } = ENTRY_SECTIONS[key];
+    const { noun, fields, bullets, notes } = ENTRY_SECTIONS[key];
     const section = PREVIEW_SECTION_TO_CANONICAL[key];
     const entries = formData[section];
-    const payloadField = key === "writing" ? "writings" : key;
-    // Template mappings can truncate lists and details. Never rebuild the draft from them.
     const replace = (next) => {
-      const draft = { ...formData, [section]: next };
+      const { draft, preview } = replaceCvEntries({ key, section, entries: next, formData, previewPayload });
       setFormData(draft);
-      if (!previewPayload) {
+      if (!preview) {
         scheduleNextPreview({ immediate: false });
         return;
       }
       cancelScheduledPreview();
-      const items = next.map((entry) => mapEntryToPreview(key, entry));
-      setPreviewPayload({
-        ...previewPayload, [payloadField]: items,
-        sections: { ...previewPayload.sections, [key]: hasPreviewSectionContent(key, items) }
-      });
+      setPreviewPayload(preview);
       setPreviewHash(buildPreviewHashFrom(draft));
     };
     const change = (index, patch) => replace(entries.map((entry, i) => i === index ? { ...entry, ...patch } : entry));
@@ -2602,7 +2543,6 @@ export default function CvReview({
       next.splice(to, 0, entry);
       replace(next);
     };
-    const hasDetails = bullets || key === "writing";
     const onDetails = (index, text) => change(index, bullets
       ? { bullets: text.split("\n").map((line) => ({ id: makeId(bullets), text: line, source_id: null })) }
       : { notes: text });
@@ -2610,8 +2550,7 @@ export default function CvReview({
       entries={entries}
       onAdd={() => {
         const id = makeId(section);
-        const empty = Object.fromEntries(fields.map((field) => [field, ""]));
-        replace([...entries, { id, ...empty, ...(bullets ? { bullets: [] } : key === "writing" ? { notes: "" } : {}) }]);
+        replace([...entries, emptyEntry(key, id)]);
         return id;
       }}
       onChange={change}
@@ -2626,12 +2565,14 @@ export default function CvReview({
           setDragOverItem(null);
         })
       })}
-      detailsText={hasDetails ? (entry) => bullets ? bulletsToText(entry.bullets) : entry.notes : null}
-      onDetails={onDetails}
-      suggestion={(entry, index, text) => renderSuggestion(
-        `${SECTION_LABELS[key]} · ${["experience", "volunteer"].includes(key) ? "Role" : "Entry"} ${index + 1}`,
-        text, (value) => onDetails(index, value), `${key}/${entry.id}`
-      )}
+      details={bullets || notes ? {
+        text: (entry) => bullets ? bulletsToText(entry.bullets) : entry.notes,
+        onChange: onDetails,
+        suggestion: (entry, index, text) => renderSuggestion(
+          `${SECTION_LABELS[key]} · ${["experience", "volunteer"].includes(key) ? "Role" : "Entry"} ${index + 1}`,
+          text, (value) => onDetails(index, value), `${key}/${entry.id}`
+        )
+      } : null}
     />;
   };
 

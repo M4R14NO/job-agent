@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 
 export default function CvEntryList({ entries, fields, noun, onAdd, onChange, onMove, onRemove,
-  detailsText, onDetails, suggestion, drag }) {
+  details, drag }) {
   const [openId, setOpenId] = useState(null);
   const prefix = useId();
   const list = useRef(null);
@@ -31,7 +31,7 @@ export default function CvEntryList({ entries, fields, noun, onAdd, onChange, on
     {entries.map((entry, index) => {
       const open = entry.id === openId;
       const panel = `${prefix}-${index}`;
-      const text = detailsText?.(entry);
+      const text = details?.text(entry);
       const [heading, ...context] = fields.map((key) => String(entry[key] ?? "").trim()).filter(Boolean);
       const title = heading || text?.trim().slice(0, 80) || `Untitled ${noun} ${index + 1}`;
       const label = `${title}, ${index + 1} of ${entries.length}`;
@@ -59,11 +59,11 @@ export default function CvEntryList({ entries, fields, noun, onAdd, onChange, on
                 <input value={entry[key] ?? ""} onChange={(event) => onChange(index, { [key]: event.target.value })} />
               </label>)}
             </div>
-            {detailsText && <>
+            {details && <>
               <label className="form-field">Details (one per line)
-                <textarea rows={5} value={text} onChange={(event) => onDetails(index, event.target.value)} />
+                <textarea rows={5} value={text} onChange={(event) => details.onChange(index, event.target.value)} />
               </label>
-              {suggestion(entry, index, text)}
+              {details.suggestion(entry, index, text)}
             </>}
             <div className="sub-card-header">
               <button type="button" className="btn-danger" aria-label={`Remove ${label}`} onClick={() => {

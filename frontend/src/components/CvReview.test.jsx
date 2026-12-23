@@ -86,6 +86,23 @@ it("keeps mapped suggestions with duplicate roles through moves, removal and add
   ]);
 });
 
+it("restores the complete saved order and long details for PDF rendering after a shortened mapping", async () => {
+  const experience = ["North", "South", "West", "Central", "East"].map((organization) => ({
+    title: "Engineer", organization, bullets: [{ text: "Built tools and documented APIs" }]
+  }));
+  const mapped = experience.slice(0, 4).map(({ title, organization }) => ({
+    title, organization, details: ["Built tools"]
+  }));
+  vi.spyOn(api, "previewCvMapping").mockResolvedValue({ payload: { experience: mapped } });
+  const preview = vi.fn();
+  await act(async () => root.render(<ChakraProvider value={system}>
+    <CvReview workspaceMode templateId="awesomecv" canonical={{ data: { experience } }} onPreviewPayloadChange={preview} />
+  </ChakraProvider>));
+  const rows = preview.mock.lastCall[0].experience;
+  expect(rows.map((entry) => entry.organization)).toEqual(["North", "South", "West", "Central", "East"]);
+  expect(rows[0].details).toEqual(["Built tools and documented APIs"]);
+});
+
 it("summarizes awards, certificates, education, volunteering and publications without requiring details", async () => {
   const canonical = { data: {
     awards: [{ title: "Prize", issuer: "Guild" }],
