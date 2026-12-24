@@ -1,0 +1,27 @@
+name: job-agent-rebuild
+
+services:
+  backend:
+    build: ./backend
+    environment:
+      CORS_ALLOW_ORIGINS: http://127.0.0.1:15173
+      CV_PROFILE_STORE: /home/appuser/data/cv_profiles.json
+      CV_PROFILE_IMAGE_DIR: /home/appuser/data/images
+    volumes:
+      - cv-home:/home/appuser
+    ports:
+      - "127.0.0.1:18080:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://127.0.0.1:18080
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:15173:80"
+
+volumes:
+  cv-home:
